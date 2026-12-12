@@ -13,7 +13,7 @@ description: Members of Shimin Wang’s research group at Lingnan University, Ho
     <div>
       <h2>Shimin Wang</h2>
       <p>Assistant Professor, Division of Industrial Data Science</p>
-      <a class="text-link" href="{{ '/' | relative_url }}">Faculty profile <svg class="icon"><use href="#right"/></svg></a>
+      <a class="text-link" href="{{ '/#profile' | relative_url }}">Faculty profile <svg class="icon"><use href="#right"/></svg></a>
     </div>
   </article>
   <article class="record">
