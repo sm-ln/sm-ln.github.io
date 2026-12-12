@@ -2,7 +2,7 @@
   "use strict";
   const root = document.documentElement;
   const $ = (selector) => document.querySelector(selector);
-  let theme = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  let theme = "dark";
   try {
     theme = localStorage.getItem("academic-theme") || theme;
   } catch {}
@@ -73,7 +73,7 @@
     document.body.replaceChildren(document.importNode(view.content, true));
     init();
     setupAnalytics(code);
-    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
     window.addEventListener("pagehide", (event) => {
       if (event.persisted) document.body.hidden = true;
     });
@@ -115,6 +115,76 @@
     document.head.append(beacon);
   }
 
+  function initHome() {
+    const hero = $(".hero");
+    const scenes = Array.from(hero.querySelectorAll(".scene"));
+    const links = hero.querySelectorAll(".scene-title a");
+    const progress = hero.querySelectorAll(".segments i");
+    let current = 0;
+    function changeScene(step) {
+      current = (current + step + scenes.length) % scenes.length;
+      scenes.forEach((scene, index) => {
+        const active = index === current;
+        scene.toggleAttribute("data-active", active);
+        scene.setAttribute("aria-hidden", String(!active));
+        links[index].hidden = !active;
+        progress[index].classList.toggle("lit", active);
+      });
+      $("#scene-index").textContent = String(current + 1).padStart(2, "0");
+    }
+    $("#previous-scene").onclick = () => changeScene(-1);
+    $("#next-scene").onclick = () => changeScene(1);
+    $(".showcase").addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      const focusedLink = e.target.closest("a");
+      changeScene(e.key === "ArrowRight" ? 1 : -1);
+      if (focusedLink) links[current].focus({ preventScroll: true });
+    });
+
+    let start;
+    hero.addEventListener(
+      "touchstart",
+      (e) => {
+        start = e.touches.length === 1 ? e.touches[0] : null;
+      },
+      { passive: true }
+    );
+    hero.addEventListener(
+      "touchend",
+      (e) => {
+        if (!start) return;
+        const end = e.changedTouches[0];
+        const dx = end.clientX - start.clientX;
+        const dy = end.clientY - start.clientY;
+        if (Math.abs(dx) > Math.max(55, 2 * Math.abs(dy))) changeScene(dx < 0 ? 1 : -1);
+        start = null;
+      },
+      { passive: true }
+    );
+
+    // Keep the text still while the illustration moves slightly with a mouse.
+    const canMove = matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)");
+    const panorama = $(".panorama");
+    hero.addEventListener("pointermove", (event) => {
+      if (!canMove.matches || event.pointerType !== "mouse") return;
+      const area = hero.getBoundingClientRect();
+      const x = ((event.clientX - area.left) / area.width - 0.5) * 16;
+      const y = ((event.clientY - area.top) / area.height - 0.5) * 12;
+      panorama.style.transform = `translate3d(${x}px,${y}px,0)`;
+    });
+    hero.addEventListener("pointerleave", () => panorama.style.removeProperty("transform"));
+
+    const groups = document.querySelectorAll(".group-toggle button");
+    for (const button of groups) {
+      button.onclick = () => {
+        for (const other of groups) {
+          other.setAttribute("aria-pressed", String(button === other));
+          document.getElementById(other.getAttribute("aria-controls")).hidden = button !== other;
+        }
+      };
+    }
+  }
+
   function init() {
     const nav = $("#nav");
     const menu = $("#menu");
@@ -147,9 +217,11 @@
     };
     setTheme();
     if ($("#research")) {
+      initHome();
       const [about, research] = nav.querySelectorAll("a");
       function current() {
-        const showResearch = $("#research").getBoundingClientRect().top < 150;
+        const bounds = $("#research").getBoundingClientRect();
+        const showResearch = bounds.top < 155 && bounds.bottom > 155;
         const selected = showResearch ? research : about;
         (showResearch ? about : research).removeAttribute("aria-current");
         selected.setAttribute("aria-current", "location");
