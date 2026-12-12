@@ -1,32 +1,27 @@
 ---
-layout: page
+layout: academic
 permalink: /teaching/
-title: teaching
-description: A summary of my teaching experience, course materials, and projects.
-nav: true
-nav_order: 6
+title: Teaching
+description: Courses taught by Shimin Wang at Lingnan University, Hong Kong.
 ---
 
-### Current Teaching (Lingnan University)
-
-* **CDS705: Optimisation Methods in Practice**
-  * *Role:* Co-Lecturer (with Prof. Jean-Michel Morel)
-  * *Term:* Spring 2026
-  * *Description:* This course introduces fundamental optimization techniques and their practical applications in data science and engineering. It covers key concepts such as linear programming, convex optimization, and gradient-based methods, bridging the gap between mathematical theory and algorithmic implementation. Students will learn how to formulate complex real-world challenges mathematically and solve them using modern computational tools.
-  * **Course Materials & Projects:**
-    * [Syllabus (PDF)](#)
-    * [Lecture Slides](#)
-    * [Assignment 1: Problem Formulation](#)
-
-<br>
-
-* **CDS554: Smart Logistics**
-  * *Role:* Lecturer
-  * *Term:* Spring 2026
-  * *Description:* This course explores the integration of advanced data analytics, machine learning, and operations research into modern supply chain and logistics management. Key topics include route optimization, inventory forecasting, intelligent warehousing, and data-driven decision making in industrial systems. Through hands-on projects, students will design and evaluate smart logistical solutions for real-world scenarios.
-  * **Course Materials & Projects:**
-    * [Syllabus (PDF)](#)
-    * [Lecture Slides](#)
-    * [Final Project: Guidelines and Grading Rubrics (PDF)](#)
-
- 
+<h1>Teaching</h1>
+<p class="lead">School of Data Science, Lingnan University, Hong Kong</p>
+<div class="rows">
+  <article class="record">
+    <div class="kicker">CDS554<span>Spring 2026</span></div>
+    <div>
+      <h2>Smart Logistics</h2>
+      <p class="role">Lecturer</p>
+      <p>How can a warehouse anticipate demand, or a delivery fleet reduce travel time? Students use forecasting, machine learning, and operations research to design and evaluate logistics systems.</p>
+    </div>
+  </article>
+  <article class="record">
+    <div class="kicker">CDS705<span>Spring 2026</span></div>
+    <div>
+      <h2>Optimisation Methods in Practice</h2>
+      <p class="role">Co-lecturer with Prof. Jean-Michel Morel</p>
+      <p>Students translate engineering and data science problems into mathematical models, then solve them using linear programming, convex optimization, and gradient methods.</p>
+    </div>
+  </article>
+</div>
