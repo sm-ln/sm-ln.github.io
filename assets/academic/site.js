@@ -73,7 +73,7 @@
     document.body.replaceChildren(document.importNode(view.content, true));
     init();
     setupAnalytics(code);
-    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
+    if (location.hash && !stageFromHash(location.hash)) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });
     window.addEventListener("pagehide", (event) => {
       if (event.persisted) document.body.hidden = true;
     });
@@ -125,13 +125,34 @@
     let width = 0;
     let height = 0;
     let dpr = 1;
-    let visible = true;
+    const frameMs = 1000 / 30;
+    let visible = false;
     let rafId = 0;
+    let nextPaint = 0;
+    let resizePending = true;
+    let maskPending = true;
+    const controls = hero || document.body;
+    const fieldToggle = $("#field-toggle");
+    let paused = false;
+    let layoutPending = true;
+    let scrollPending = true;
+    let topEdge = 0;
+    let heroTop = 0;
+    let heroHeight = 0;
+    let pageBoxes = [];
+    let visibleBoxes = [];
+    const unit = 9;
+    let cols = 0;
+    let rows = 0;
+    let open = new Float32Array(0);
+    let lastScroll = 0;
+    let maskImage = null;
+    let maskSource = "";
     let tick = 0;
     const pointer = { x: 0, y: 0, active: false };
 
     const agents = [];
-    const COUNT = 22;
+
     const COLS = 48;
     const ROWS = 20;
     const MASK_W = 96;
@@ -174,15 +195,6 @@
       mobile: [[0.69, 0.62, 0.28, 0.32]],
     };
 
-    const SCENE_POS = {
-      embodied: [0.62, 0.45],
-      orbit: [0.52, 0.18],
-      aerial: [0.52, 0.18],
-      marine: [0.52, 0.18],
-      underwater: [0.62, 0.52],
-      mobile: [0.62, 0.52],
-    };
-
     function getActiveSceneKey() {
       const active = hero.querySelector(".scene[data-active]");
       if (!active) return "embodied";
@@ -192,10 +204,9 @@
       return "embodied";
     }
 
-    function updateDarkMask() {
+    function updateDarkMask(activeImg, width, height) {
       const key = getActiveSceneKey();
       const raw = new Float32Array(MASK_W * MASK_H).fill(1);
-      const activeImg = hero.querySelector(".scene[data-active] img");
       const panoramaEl = hero.querySelector(".panorama");
       const heroRect = hero.getBoundingClientRect();
       const panoRect = panoramaEl ? panoramaEl.getBoundingClientRect() : heroRect;
@@ -207,20 +218,28 @@
       if (sampleCtx && activeImg && activeImg.complete && activeImg.naturalWidth > 0 && width > 0 && height > 0) {
         sampleCtx.fillStyle = "#020611";
         sampleCtx.fillRect(0, 0, MASK_W, MASK_H);
-        const [ox, oy] = isStackedMobile ? [0.72, 0.48] : SCENE_POS[key] || [0.52, 0.18];
+        // Compute cover cropping in CSS pixels, then map the visible area to the small sampling canvas.
+        const [ox, oy] = getComputedStyle(activeImg)
+          .objectPosition.split(" ")
+          .map((v) => (v.endsWith("%") ? parseFloat(v) / 100 : 0.5));
         const iw = activeImg.naturalWidth;
         const ih = activeImg.naturalHeight;
-        const targetH = Math.max(1, MASK_H * pHeightFrac);
-        const targetTop = MASK_H * pTopFrac;
-        const scale = Math.max(MASK_W / iw, targetH / ih);
-        const dw = iw * scale;
-        const dh = ih * scale;
-        const dx = (MASK_W - dw) * ox;
+        const boxW = activeImg.offsetWidth || width;
+        const boxH = activeImg.offsetHeight || height;
+        const scale = Math.max(boxW / iw, boxH / ih);
+        const sx = MASK_W / width;
+        const sy = MASK_H / height;
+        const dw = iw * scale * sx;
+        const dh = ih * scale * sy;
+        const left = ((panoramaEl?.offsetLeft || 0) + activeImg.offsetLeft) * sx;
+        const targetTop = ((panoramaEl?.offsetTop || 0) + activeImg.offsetTop) * sy;
+        const targetH = boxH * sy;
+        const dx = left + (boxW * sx - dw) * ox;
         const dy = targetTop + (targetH - dh) * oy;
         try {
           sampleCtx.save();
           sampleCtx.beginPath();
-          sampleCtx.rect(0, targetTop, MASK_W, targetH);
+          sampleCtx.rect(left, targetTop, boxW * sx, targetH);
           sampleCtx.clip();
           sampleCtx.drawImage(activeImg, dx, dy, dw, dh);
           sampleCtx.restore();
@@ -304,13 +323,10 @@
         }
       }
       darkMap = smooth;
-      for (const row of terrain) {
-        for (const v of row) v.dark = sampleDark(v.x, v.y);
-      }
     }
 
-    function sampleDark(x, y) {
-      if (width <= 0 || height <= 0) return 1;
+    function imageDarkness(x, y) {
+      const height = heroHeight;
       const gx = Math.min(MASK_W - 1.001, Math.max(0, (x / width) * (MASK_W - 1)));
       const gy = Math.min(MASK_H - 1.001, Math.max(0, (y / height) * (MASK_H - 1)));
       const x0 = Math.floor(gx);
@@ -370,89 +386,133 @@
       }
     }
 
-    function pickDarkSpot(seed, zone) {
-      if (zone === "upper-right") {
-        for (let attempt = 0; attempt < 42; attempt++) {
-          const u = ((seed * 0.6180339 + attempt * 0.271) % 1 + 1) % 1;
-          const v = ((seed * 0.381966 + attempt * 0.419) % 1 + 1) % 1;
-          const x = width * (0.56 + u * 0.41);
-          const y = 22 + v * Math.max(height * 0.24, 115);
-          if (sampleDark(x, y) > 0.45) return [x, y];
+    // Keep page geometry in document coordinates. Scrolling moves the occupancy
+    // grid over cached boxes without measuring every paper on each frame.
+    function measureContent() {
+      topEdge = $(".header").offsetHeight;
+      const banner = hero?.getBoundingClientRect();
+      heroTop = banner ? banner.top + window.scrollY : 0;
+      heroHeight = banner?.height || 0;
+      const elements = document.querySelectorAll(
+        "main .intro > :not(.actions),main .intro > .actions > *, .hero-meta > *, .showcase, .section-heading > *, .loop-shell, .group-toggle, .topic, .demo-card, .portrait-wrap, .profile-grid p, .profile h2, .lab-stats, .profile .actions, .paper, .inner > :not(.films,.rows,#archive), .film, .record, #archive h2, footer .end > *"
+      );
+      const range = document.createRange();
+      pageBoxes = [];
+      for (const el of elements) {
+        if (!el.getClientRects().length) continue;
+        let rect = el.getBoundingClientRect();
+        if (!rect.width || !rect.height) continue;
+        if (el.matches("p,h1,h2,.intro .eyebrow,.intro-name,.record,.paper,.section-heading > div,.profile .actions")) {
+          range.selectNodeContents(el);
+          const ink = range.getBoundingClientRect();
+          if (ink.width && ink.height) rect = ink;
+        }
+        const pad = width < 640 ? 6 : 11;
+        pageBoxes.push({
+          left: rect.left - pad,
+          top: rect.top + window.scrollY - pad,
+          right: rect.right + pad,
+          bottom: rect.bottom + window.scrollY + pad,
+        });
+      }
+      scrollPending = true;
+    }
+
+    function mapViewport() {
+      lastScroll = window.scrollY;
+      open.fill(1);
+      const sceneY = heroTop - lastScroll;
+      if (sceneY + heroHeight > topEdge && heroHeight) {
+        for (let row = 0; row < rows; row++) {
+          const y = (row + 0.5) * unit - sceneY;
+          if (y < 0 || y > heroHeight) continue;
+          for (let col = 0; col < cols; col++) open[row * cols + col] = imageDarkness((col + 0.5) * unit, y);
         }
       }
-      if (zone === "upper-mid" || zone === "upper-right") {
-        for (let attempt = 0; attempt < 36; attempt++) {
-          const u = ((seed * 0.6180339 + attempt * 0.293) % 1 + 1) % 1;
-          const v = ((seed * 0.381966 + attempt * 0.431) % 1 + 1) % 1;
-          const x = width * (0.44 + u * 0.52);
-          const y = 24 + v * Math.max(height * 0.34, 140);
-          if (sampleDark(x, y) > 0.5) return [x, y];
+      visibleBoxes = [];
+      for (const box of pageBoxes) {
+        const y1 = box.top - lastScroll,
+          y2 = box.bottom - lastScroll;
+        if (y2 < topEdge || y1 > height) continue;
+        const x1 = Math.max(0, Math.floor(box.left / unit)),
+          x2 = Math.min(cols, Math.ceil(box.right / unit));
+        if (x2 <= x1) continue;
+        for (let row = Math.max(0, Math.floor(y1 / unit)); row < Math.min(rows, Math.ceil(y2 / unit)); row++) {
+          open.fill(0, row * cols + x1, row * cols + x2);
         }
+        visibleBoxes.push([box.left, y1, box.right - box.left, y2 - y1]);
       }
-      for (let attempt = 0; attempt < 28; attempt++) {
-        const u = ((seed * 0.6180339 + attempt * 0.371) % 1 + 1) % 1;
-        const v = ((seed * 0.381966 + attempt * 0.529) % 1 + 1) % 1;
-        const x = 32 + u * Math.max(width - 64, 240);
-        const y = 28 + v * Math.max(height - 100, 220);
-        if (sampleDark(x, y) > 0.58) return [x, y];
+      for (const row of terrain) for (const v of row) v.dark = sampleDark(v.x, v.y);
+      if (!agents.length) seedAgents();
+    }
+    function sampleDark(x, y) {
+      if (x < 5 || x >= width - 5 || y < topEdge + 5 || y >= height - 5) return 0;
+      return open[Math.floor(y / unit) * cols + Math.floor(x / unit)] || 0;
+    }
+
+    function placeAgent(a) {
+      let best = -1,
+        bestX = 0,
+        bestY = 0;
+      for (let attempt = 0; attempt < 64; attempt++) {
+        const x = 10 + Math.random() * Math.max(1, width - 20);
+        const y = topEdge + 10 + Math.random() * Math.max(1, height - topEdge - 20);
+        if (sampleDark(x, y) < 0.6) continue;
+        let distance = 158;
+        for (const b of agents) if (a !== b) distance = Math.min(distance, Math.hypot(x - b.x, y - b.y));
+        if (distance > best) {
+          best = distance;
+          bestX = x;
+          bestY = y;
+        }
+        if (best > 112) break;
       }
-      return [36 + ((seed * 97) % Math.max(width * 0.36, 160)), 52 + ((seed * 131) % Math.max(height - 130, 180))];
+      if (best < 20) return false;
+      a.x = bestX;
+      a.y = bestY;
+      a.trail.length = 0;
+      a.fade = 0;
+      return true;
     }
 
     function seedAgents() {
-      agents.length = 0;
-      for (let i = 0; i < COUNT; i++) {
-        // Dedicate agents to upper-center and upper-right dark sky pockets alongside the left dark space.
-        const zone = i >= COUNT - 5 ? "upper-right" : i >= COUNT - 8 ? "upper-mid" : "any";
-        const [x, y] = pickDarkSpot(i + 1, zone);
-        const angle = (i / COUNT) * Math.PI * 2 + (i % 3) * 0.55;
-        const speed = 0.36 + (i % 5) * 0.09;
-        agents.push({
-          x,
-          y,
-          vx: Math.cos(angle) * speed,
-          vy: Math.sin(angle) * speed,
-          leader: i % 3 === 0 || i === COUNT - 2,
-          skyPatrol: zone,
-          phase: i * 1.13,
-          trail: [],
-        });
+      const count = Math.max(7, Math.min(26, Math.round((width * height) / 58000)));
+      for (let i = 0; i < count; i++) {
+        const angle = i * 2.4;
+        const a = { x: 0, y: 0, vx: 0.48 * Math.cos(angle), vy: 0.48 * Math.sin(angle), phase: i * 1.13, leader: i % 3 === 0, trail: [], fade: 0 };
+        if (placeAgent(a)) {
+          a.fade = 1;
+          agents.push(a);
+        }
       }
     }
 
     function resize() {
-      const rect = hero.getBoundingClientRect();
-      width = Math.max(1, Math.floor(rect.width));
-      height = Math.max(1, Math.floor(rect.height));
-      dpr = Math.min(window.devicePixelRatio || 1, 2);
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const rect = canvas.getBoundingClientRect();
+      width = Math.max(1, Math.round(rect.width));
+      height = Math.max(1, Math.round(rect.height));
+      dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+      cols = Math.ceil(width / unit);
+      rows = Math.ceil(height / unit);
+      open = new Float32Array(cols * rows);
+      agents.length = 0;
       buildTerrain();
-      updateDarkMask();
-      if (!agents.length) seedAgents();
-      else {
-        for (let i = 0; i < agents.length; i++) {
-          const a = agents[i];
-          a.x = Math.min(width - 28, Math.max(28, a.x));
-          a.y = Math.min(height - 64, Math.max(48, a.y));
-          if (sampleDark(a.x, a.y) < 0.35) {
-            const [nx, ny] = pickDarkSpot(i + 7);
-            a.x = nx;
-            a.y = ny;
-            a.trail.length = 0;
-          }
-        }
-      }
-      if (reducedMotion.matches) {
-        for (const row of terrain) {
-          for (const v of row) {
-            const dL = Math.hypot(v.x - width * 0.24, v.y - height * 0.52);
-            v.energy = Math.max(0, 1 - dL / 230) * 0.62 * v.dark;
-          }
-        }
-        drawFrame(false);
-      }
+      maskImage = null;
+      maskPending = layoutPending = true;
+    }
+
+    function refreshScene() {
+      if (!hero || !heroHeight) return;
+      const img = hero.querySelector(".scene[data-active] img");
+      const source = img?.complete && img.naturalWidth ? img.currentSrc || img.src : "";
+      if (img && img === maskImage && source === maskSource) return;
+      maskImage = img;
+      maskSource = source;
+      updateDarkMask(img, width, heroHeight);
+      scrollPending = true;
     }
 
     function stepAgents() {
@@ -484,6 +544,14 @@
 
         // Control-barrier gradient repulsion: steer smoothly away from vehicles/bright regions into dark space.
         const here = sampleDark(a.x, a.y);
+        if (here < 0.2) {
+          if (!a.wait || --a.wait <= 0) {
+            a.wait = 12;
+            placeAgent(a);
+          }
+          continue;
+        }
+        a.fade = Math.min(1, a.fade + 0.022);
         const step = 18;
         const gx = sampleDark(a.x + step, a.y) - sampleDark(a.x - step, a.y);
         const gy = sampleDark(a.x, a.y + step) - sampleDark(a.x, a.y - step);
@@ -513,8 +581,8 @@
         }
         if (a.x < pad) ax += 0.036;
         if (a.x > maxX) ax -= 0.036;
-        if (a.y < 20) ay += 0.032;
-        if (a.y > height - pad - 52) ay -= 0.032;
+        if (a.y < topEdge + pad) ay += 0.032;
+        if (a.y > height - pad) ay -= 0.032;
 
         a.vx += ax;
         a.vy += ay;
@@ -536,6 +604,19 @@
             a.vy -= 1.8 * dot * ny;
           }
         }
+        // At a sharp corner, pick the clearest turn along the boundary.
+        if (sampleDark(a.x + a.vx * 5, a.y + a.vy * 5) < 0.25) {
+          const angle = Math.atan2(a.vy, a.vx);
+          for (const turn of [0.7, -0.7, 1.4, -1.4, 2.1, -2.1, Math.PI]) {
+            const dx = Math.cos(angle + turn),
+              dy = Math.sin(angle + turn);
+            if (sampleDark(a.x + dx * 9, a.y + dy * 9) > 0.5) {
+              a.vx = dx * 0.48;
+              a.vy = dy * 0.48;
+              break;
+            }
+          }
+        }
         a.x += a.vx;
         a.y += a.vy;
         a.trail.push([a.x, a.y]);
@@ -549,7 +630,7 @@
       for (let r = 0; r < terrain.length; r++) {
         const row = terrain[r];
         for (let c = 0; c < row.length; c++) {
-          row[c].energy *= 0.985;
+          row[c].energy *= 0.985 * 0.985;
         }
       }
       for (const a of agents) {
@@ -617,8 +698,7 @@
             const vis = Math.min(v.dark, vr.dark);
             const e = Math.max(v.energy, vr.energy) * vis;
             if (e > 0.04) {
-              const alpha =
-                v.zone === "coast" ? e * 0.72 : v.zone === "mountain" ? e * (0.36 + v.h * 0.34) : e * 0.42;
+              const alpha = v.zone === "coast" ? e * 0.72 : v.zone === "mountain" ? e * (0.36 + v.h * 0.34) : e * 0.42;
               ctx.strokeStyle =
                 v.zone === "coast"
                   ? `rgba(196, 248, 255, ${alpha.toFixed(3)})`
@@ -638,10 +718,7 @@
             const e = Math.max(v.energy, vb.energy) * vis;
             if (e > 0.08) {
               const alpha = e * (v.zone === "subsea" ? 0.2 : 0.18);
-              ctx.strokeStyle =
-                v.zone === "subsea"
-                  ? `rgba(59, 232, 184, ${alpha.toFixed(3)})`
-                  : `rgba(102, 214, 255, ${alpha.toFixed(3)})`;
+              ctx.strokeStyle = v.zone === "subsea" ? `rgba(59, 232, 184, ${alpha.toFixed(3)})` : `rgba(102, 214, 255, ${alpha.toFixed(3)})`;
               ctx.lineWidth = 0.7;
               ctx.beginPath();
               ctx.moveTo(v.x, v.y);
@@ -652,10 +729,7 @@
           const pe = v.energy * v.dark;
           if (pe > 0.34 && (v.zone === "coast" || v.h > 0.22 || v.zone === "subsea")) {
             const pAlpha = (pe - 0.25) * 0.85;
-            ctx.fillStyle =
-              v.zone === "subsea"
-                ? `rgba(92, 244, 202, ${pAlpha.toFixed(3)})`
-                : `rgba(176, 244, 255, ${pAlpha.toFixed(3)})`;
+            ctx.fillStyle = v.zone === "subsea" ? `rgba(92, 244, 202, ${pAlpha.toFixed(3)})` : `rgba(176, 244, 255, ${pAlpha.toFixed(3)})`;
             ctx.beginPath();
             ctx.arc(v.x, v.y, v.zone === "coast" ? 1.55 : 1.15, 0, Math.PI * 2);
             ctx.fill();
@@ -667,29 +741,17 @@
 
     function drawFrame(advance) {
       if (advance) {
-        stepAgents();
-        tick += 0.016;
+        // Two short simulation steps per paint preserve the original 60 Hz motion and trail length.
+        for (let step = 0; step < 2; step++) {
+          stepAgents();
+          tick += 1 / 60;
+        }
         illuminateTerrain();
       }
       ctx.clearRect(0, 0, width, height);
 
-      // Subtle architectural coordinate grid only in dark left margin
-      const gridStep = 56;
-      const gridLimit = Math.min(width * 0.56, 680);
       ctx.setLineDash([]);
-      ctx.strokeStyle = "rgba(110, 210, 255, 0.032)";
       ctx.lineWidth = 1;
-      ctx.beginPath();
-      for (let x = gridStep; x < gridLimit; x += gridStep) {
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, height);
-      }
-      for (let y = gridStep; y < height; y += gridStep) {
-        ctx.moveTo(0, y);
-        ctx.lineTo(gridLimit, y);
-      }
-      ctx.stroke();
-
       // Hidden coastal mountains, shoreline & subsea bathymetry revealed strictly inside dark regions
       drawRevealedTerrain();
 
@@ -722,7 +784,7 @@
 
       // Dotted motion trails, wireless broadcast rings, scanning cones, and nodes strictly in dark areas
       for (const a of agents) {
-        const vis = sampleDark(a.x, a.y);
+        const vis = sampleDark(a.x, a.y) * a.fade;
         if (vis < 0.15) continue;
         if (a.trail.length > 1) {
           ctx.save();
@@ -730,9 +792,7 @@
           ctx.beginPath();
           ctx.moveTo(a.trail[0][0], a.trail[0][1]);
           for (let k = 1; k < a.trail.length; k++) ctx.lineTo(a.trail[k][0], a.trail[k][1]);
-          ctx.strokeStyle = a.leader
-            ? `rgba(59, 232, 184, ${(0.24 * vis).toFixed(3)})`
-            : `rgba(102, 227, 255, ${(0.14 * vis).toFixed(3)})`;
+          ctx.strokeStyle = a.leader ? `rgba(59, 232, 184, ${(0.24 * vis).toFixed(3)})` : `rgba(102, 227, 255, ${(0.14 * vis).toFixed(3)})`;
           ctx.lineWidth = 1;
           ctx.stroke();
           ctx.restore();
@@ -758,9 +818,33 @@
           ctx.arc(a.x, a.y, radius, 0, Math.PI * 2);
           ctx.stroke();
         }
-        ctx.fillStyle = a.leader
-          ? `rgba(92, 240, 198, ${(0.88 * vis).toFixed(3)})`
-          : `rgba(116, 226, 255, ${(0.68 * vis).toFixed(3)})`;
+        // Four rotor lights and a nose marker track the direction of travel.
+        ctx.save();
+        ctx.translate(a.x, a.y);
+        ctx.rotate(Math.atan2(a.vy, a.vx));
+        const scale = a.leader ? 1 : 0.73;
+        ctx.scale(scale, scale);
+        ctx.strokeStyle = a.leader ? `rgba(103,255,215,${vis * 0.8})` : `rgba(116,226,255,${vis * 0.72})`;
+        ctx.lineWidth = 1.1;
+        ctx.beginPath();
+        ctx.moveTo(-3, -3);
+        ctx.lineTo(3, 3);
+        ctx.moveTo(3, -3);
+        ctx.lineTo(-3, 3);
+        ctx.stroke();
+        for (const x of [-4, 4])
+          for (const y of [-4, 4]) {
+            ctx.beginPath();
+            ctx.arc(x, y, 1.9, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        ctx.beginPath();
+        ctx.moveTo(5, -1.5);
+        ctx.lineTo(7, 0);
+        ctx.lineTo(5, 1.5);
+        ctx.stroke();
+        ctx.restore();
+        ctx.fillStyle = a.leader ? `rgba(92, 240, 198, ${(0.88 * vis).toFixed(3)})` : `rgba(116, 226, 255, ${(0.68 * vis).toFixed(3)})`;
         ctx.beginPath();
         ctx.arc(a.x, a.y, a.leader ? 2.6 : 1.85, 0, Math.PI * 2);
         ctx.fill();
@@ -782,71 +866,123 @@
       }
     }
 
-    function onSceneChange() {
-      const img = hero.querySelector(".scene[data-active] img");
-      function refresh() {
-        updateDarkMask();
-        for (let i = 0; i < agents.length; i++) {
-          const a = agents[i];
-          if (sampleDark(a.x, a.y) < 0.3) {
-            const [nx, ny] = pickDarkSpot(i + 13, a.skyPatrol);
-            a.x = nx;
-            a.y = ny;
-            a.trail.length = 0;
-          }
-        }
-      }
-      if (img && !img.complete) {
-        img.addEventListener("load", refresh, { once: true });
-      }
-      refresh();
+    function requestPaint() {
+      if (!rafId && visible && !document.hidden && !paused) rafId = requestAnimationFrame(paint);
     }
-    hero.addEventListener("scenechange", onSceneChange);
-    for (const img of hero.querySelectorAll(".scene img")) {
-      if (!img.complete) img.addEventListener("load", updateDarkMask, { once: true });
-    }
-
-    function loop() {
-      if (!visible || document.hidden || reducedMotion.matches) {
-        rafId = 0;
+    function paint(now) {
+      rafId = 0;
+      if (!visible || document.hidden || paused) return;
+      if (now + 0.5 < nextPaint && !scrollPending && !layoutPending) {
+        requestPaint();
         return;
       }
-      drawFrame(true);
-      rafId = requestAnimationFrame(loop);
-    }
-
-    function startLoop() {
-      if (!rafId && visible && !document.hidden && !reducedMotion.matches) {
-        rafId = requestAnimationFrame(loop);
+      if (resizePending) {
+        resizePending = false;
+        resize();
       }
+      if (layoutPending) {
+        layoutPending = false;
+        measureContent();
+      }
+      if (maskPending) {
+        maskPending = false;
+        refreshScene();
+      }
+      if (scrollPending || lastScroll !== window.scrollY) {
+        scrollPending = false;
+        mapViewport();
+      }
+      const advance = now + 0.5 >= nextPaint;
+      drawFrame(advance);
+      // Hide sensor sweeps, links and trails as well as bodies over real content.
+      for (const box of visibleBoxes) ctx.clearRect(...box);
+      ctx.clearRect(0, 0, width, topEdge);
+      if (advance) nextPaint = (!nextPaint || now - nextPaint > frameMs ? now : nextPaint) + frameMs;
+      requestPaint();
     }
 
-    hero.addEventListener("pointermove", (e) => {
-      if (e.pointerType !== "mouse") return;
-      const rect = hero.getBoundingClientRect();
-      pointer.x = e.clientX - rect.left;
-      pointer.y = e.clientY - rect.top;
-      pointer.active = true;
-    });
-    hero.addEventListener("pointerleave", () => {
+    function syncPlayback() {
+      paused = controls.hasAttribute("data-paused") || reducedMotion.matches;
+      visible = root.dataset.theme !== "light" && !document.hidden;
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = 0;
+      pointer.active = false;
+      nextPaint = 0;
+      if (!visible || paused) {
+        ctx.clearRect(0, 0, width, height);
+        return;
+      }
+      layoutPending = scrollPending = true;
+      requestPaint();
+    }
+
+    function queueResize() {
+      resizePending = true;
+      requestPaint();
+    }
+    function queueLayout() {
+      layoutPending = true;
+      requestPaint();
+    }
+    function queueScene() {
+      layoutPending = maskPending = true;
+      requestPaint();
+    }
+    hero?.addEventListener("scenechange", queueScene);
+    hero?.addEventListener(
+      "load",
+      (e) => {
+        if (e.target.matches?.(".scene[data-active] img")) queueScene();
+      },
+      true
+    );
+    document.addEventListener(
+      "pointermove",
+      (e) => {
+        if (paused || !visible || e.pointerType !== "mouse") return;
+        pointer.x = e.clientX;
+        pointer.y = e.clientY;
+        pointer.active = true;
+      },
+      { passive: true }
+    );
+    document.addEventListener("pointerleave", () => {
       pointer.active = false;
     });
-
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver(
-        (entries) => {
-          visible = entries[0]?.isIntersecting ?? true;
-          if (visible) startLoop();
-        },
-        { threshold: 0.05 }
-      ).observe(hero);
+    if (fieldToggle)
+      fieldToggle.onclick = () => {
+        controls.toggleAttribute("data-paused");
+        fieldToggle.textContent = controls.hasAttribute("data-paused") ? "Play animation" : "Pause animation";
+      };
+    new MutationObserver(syncPlayback).observe(controls, { attributes: true, attributeFilter: ["data-paused"] });
+    new MutationObserver(() => {
+      resizePending = true;
+      syncPlayback();
+    }).observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    new MutationObserver(queueLayout).observe($("#main"), { subtree: true, attributes: true, attributeFilter: ["hidden", "open"] });
+    if (reducedMotion.addEventListener) reducedMotion.addEventListener("change", syncPlayback);
+    else reducedMotion.addListener(syncPlayback);
+    if ("ResizeObserver" in window) {
+      const observer = new ResizeObserver(queueLayout);
+      observer.observe(document.body);
+      if (hero) new ResizeObserver(queueResize).observe(hero);
     }
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) startLoop();
-    });
-    window.addEventListener("resize", resize, { passive: true });
-    resize();
-    startLoop();
+    document.fonts?.ready.then(queueLayout);
+    window.addEventListener("resize", queueResize, { passive: true });
+    window.addEventListener(
+      "scroll",
+      () => {
+        scrollPending = true;
+        pointer.active = false;
+      },
+      { passive: true }
+    );
+    document.addEventListener("visibilitychange", syncPlayback);
+    syncPlayback();
+  }
+
+  function stageFromHash(hash) {
+    return hash.match(/^#(?:tab|panel|architecture)-(sense|model|control|swarm)$/)?.[1];
   }
 
   function initLoopTabs() {
@@ -856,7 +992,8 @@
     const diagram = $(".loop-diagram");
     const diagramNodes = Array.from(document.querySelectorAll(".diag-node"));
 
-    function activate(stageId, moveFocus) {
+    function activate(stageId, moveFocus, updateUrl = true) {
+      if (updateUrl) history.replaceState(null, "", "#tab-" + stageId);
       tabs.forEach((tab) => {
         const active = tab.dataset.stage === stageId;
         tab.setAttribute("aria-selected", String(active));
@@ -891,25 +1028,28 @@
       });
     });
 
-    function syncStageFromHash(smooth) {
-      const match = location.hash.match(/^#(?:tab|panel|architecture)-(sense|model|control|swarm)$/);
-      if (!match) return;
-      activate(match[1], false);
-      $("#architecture")?.scrollIntoView({ behavior: smooth ? "smooth" : "instant" });
+    function openStage(stage, fromLink) {
+      activate(stage, fromLink, false);
+      const animate = fromLink && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+      $("#architecture")?.scrollIntoView({ behavior: animate ? "smooth" : "instant" });
     }
     document.addEventListener("click", (e) => {
-      const link = e.target.closest('a[href*="#tab-"], a[href*="#panel-"], a[href*="#architecture-"]');
-      if (!link) return;
-      const hash = new URL(link.href, location.href).hash;
-      const match = hash.match(/^#(?:tab|panel|architecture)-(sense|model|control|swarm)$/);
-      if (!match) return;
+      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      const link = e.target.closest('a[href*="#"]');
+      if (!link || link.target || link.hasAttribute("download")) return;
+      const url = new URL(link.href, location.href);
+      const stage = stageFromHash(url.hash);
+      if (!stage || url.origin !== location.origin || url.pathname !== location.pathname) return;
       e.preventDefault();
-      activate(match[1], false);
-      $("#architecture")?.scrollIntoView({ behavior: "smooth" });
-      history.replaceState(null, "", hash);
+      if (location.hash !== url.hash) history.pushState(null, "", url.hash);
+      openStage(stage, true);
     });
-    window.addEventListener("hashchange", () => syncStageFromHash(true));
-    syncStageFromHash(false);
+    window.addEventListener("hashchange", () => {
+      const stage = stageFromHash(location.hash);
+      if (stage) openStage(stage, false);
+    });
+    const initialStage = stageFromHash(location.hash);
+    if (initialStage) openStage(initialStage, false);
   }
 
   function initSpotlights() {
@@ -933,68 +1073,106 @@
     const telemetry = hero.querySelectorAll(".telemetry-item");
     const segments = Array.from(hero.querySelectorAll(".segments .seg"));
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    const motion = $("#motion-toggle");
+    const panorama = $(".panorama");
     let current = 0;
-    let autoTimer = 0;
-    let userControlled = false;
+    let autoTimer;
+    let preloadTimer;
+    let manuallyPaused = false;
+    let holdScene = false;
+    let visible = !("IntersectionObserver" in window);
+    let hovering = false;
+
+    function loadImage(index) {
+      const img = scenes[index].querySelector("img");
+      if (!img.hasAttribute("src")) img.src = img.dataset.src;
+    }
 
     function showScene(nextIndex) {
       current = (nextIndex + scenes.length) % scenes.length;
+      loadImage(current);
       scenes.forEach((scene, index) => {
         const active = index === current;
         scene.toggleAttribute("data-active", active);
         scene.setAttribute("aria-hidden", String(!active));
-        if (missions[index]) missions[index].hidden = !active;
-        if (links[index]) links[index].hidden = !active;
-        if (telemetry[index]) telemetry[index].hidden = !active;
-        if (segments[index]) segments[index].classList.toggle("lit", active);
+        missions[index].setAttribute("aria-hidden", String(!active));
+        links[index].hidden = !active;
+        telemetry[index].hidden = !active;
+        segments[index].classList.toggle("lit", active);
+        segments[index].setAttribute("aria-pressed", String(active));
       });
       $("#scene-index").textContent = String(current + 1).padStart(2, "0");
       hero.dispatchEvent(new CustomEvent("scenechange"));
     }
 
-    function stopAuto() {
-      if (autoTimer) {
-        clearInterval(autoTimer);
-        autoTimer = 0;
-      }
-    }
-
-    function startAuto() {
-      if (userControlled || reducedMotion.matches || autoTimer) return;
-      autoTimer = setInterval(() => {
-        if (!document.hidden) showScene(current + 1);
+    // Keep the current scene while reading a link, off screen, or on a hidden tab.
+    function schedule() {
+      clearTimeout(autoTimer);
+      clearTimeout(preloadTimer);
+      if (holdScene || manuallyPaused || reducedMotion.matches || !visible || document.hidden || hovering) return;
+      if (hero.contains(document.activeElement) && document.activeElement !== motion) return;
+      preloadTimer = setTimeout(() => loadImage((current + 1) % scenes.length), 6000);
+      autoTimer = setTimeout(() => {
+        showScene(current + 1);
+        schedule();
       }, 9000);
     }
 
-    $("#previous-scene").onclick = () => {
-      userControlled = true;
-      stopAuto();
-      showScene(current - 1);
+    function syncMotion() {
+      const paused = manuallyPaused || reducedMotion.matches;
+      hero.toggleAttribute("data-paused", paused);
+      motion.title = paused ? "Play animation" : "Pause animation";
+      motion.setAttribute("aria-label", motion.title);
+      $(".scene-title").setAttribute("aria-live", paused ? "polite" : "off");
+      if (paused) panorama.style.removeProperty("transform");
+      schedule();
+    }
+    function selectScene(index) {
+      holdScene = true;
+      schedule();
+      $(".scene-title").setAttribute("aria-live", "polite");
+      showScene(index);
+    }
+    motion.onclick = () => {
+      manuallyPaused = !manuallyPaused;
+      if (!manuallyPaused) {
+        hovering = false;
+        holdScene = false;
+      }
+      syncMotion();
     };
-    $("#next-scene").onclick = () => {
-      userControlled = true;
-      stopAuto();
-      showScene(current + 1);
-    };
+    $("#previous-scene").onclick = () => selectScene(current - 1);
+    $("#next-scene").onclick = () => selectScene(current + 1);
     segments.forEach((seg, index) => {
-      seg.onclick = () => {
-        userControlled = true;
-        stopAuto();
-        showScene(index);
-      };
+      seg.onclick = () => selectScene(index);
     });
     $(".showcase").addEventListener("keydown", (e) => {
       if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      const focusedLink = e.target.closest("a");
-      userControlled = true;
-      stopAuto();
-      showScene(current + (e.key === "ArrowRight" ? 1 : -1));
-      if (focusedLink) links[current].focus({ preventScroll: true });
+      e.preventDefault();
+      selectScene(current + (e.key === "ArrowRight" ? 1 : -1));
+      if (e.target.closest("a")) links[current].focus({ preventScroll: true });
+      if (e.target.closest(".seg")) segments[current].focus({ preventScroll: true });
     });
-
-    hero.addEventListener("pointerenter", stopAuto);
-    hero.addEventListener("pointerleave", startAuto);
-    startAuto();
+    hero.addEventListener("pointerenter", (event) => {
+      hovering = event.pointerType === "mouse";
+      schedule();
+    });
+    hero.addEventListener("pointerleave", () => {
+      hovering = false;
+      schedule();
+    });
+    hero.addEventListener("focusin", schedule);
+    hero.addEventListener("focusout", () => queueMicrotask(schedule));
+    document.addEventListener("visibilitychange", schedule);
+    if (reducedMotion.addEventListener) reducedMotion.addEventListener("change", syncMotion);
+    else reducedMotion.addListener(syncMotion);
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver((entries) => {
+        visible = entries[entries.length - 1].isIntersecting;
+        schedule();
+      }).observe(hero);
+    }
+    syncMotion();
 
     let start;
     hero.addEventListener(
@@ -1012,9 +1190,7 @@
         const dx = end.clientX - start.clientX;
         const dy = end.clientY - start.clientY;
         if (Math.abs(dx) > Math.max(55, 2 * Math.abs(dy))) {
-          userControlled = true;
-          stopAuto();
-          showScene(current + (dx < 0 ? 1 : -1));
+          selectScene(current + (dx < 0 ? 1 : -1));
         }
         start = null;
       },
@@ -1023,9 +1199,8 @@
 
     // Keep the text still while the illustration moves slightly with a mouse.
     const canMove = matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)");
-    const panorama = $(".panorama");
     hero.addEventListener("pointermove", (event) => {
-      if (!canMove.matches || event.pointerType !== "mouse") return;
+      if (manuallyPaused || !canMove.matches || event.pointerType !== "mouse") return;
       const area = hero.getBoundingClientRect();
       const x = ((event.clientX - area.left) / area.width - 0.5) * 14;
       const y = ((event.clientY - area.top) / area.height - 0.5) * 10;
@@ -1043,7 +1218,6 @@
       };
     }
 
-    initEmbodiedField(hero);
     initLoopTabs();
     initSpotlights();
   }
@@ -1054,7 +1228,14 @@
     function showMenu(open) {
       menu.setAttribute("aria-expanded", String(open));
       nav.classList.toggle("expanded", open);
+      if (open) {
+        nav.scrollTop = 0;
+        nav.querySelector("a")?.focus({ preventScroll: true });
+      }
     }
+    document.addEventListener("focusin", (event) => {
+      if (nav.classList.contains("expanded") && !nav.contains(event.target) && !menu.contains(event.target)) showMenu(false);
+    });
     menu.onclick = () => showMenu(!nav.classList.contains("expanded"));
     document.addEventListener("click", (event) => {
       if (!menu.contains(event.target)) showMenu(false);
@@ -1095,6 +1276,7 @@
       window.addEventListener("scroll", current, { passive: true });
     }
     if ($("#archive")) initPublications();
+    initEmbodiedField($(".hero"));
     const videos = document.querySelectorAll(".film video");
     for (const video of videos) {
       const start = video.nextElementSibling;
@@ -1129,57 +1311,86 @@
     const search = form.elements.q;
     const year = form.elements.year;
     const topic = form.elements.topic;
-    const topics = {
-      embodied:
-        /safe learning|safeguard|lidar|sonar|acoustic|underwater|subsea|world model|koopman|spiking|reinforcement learning|digital twin|air ground|quadrotor|spacecraft|mobile robot|surface vehicle|autonomous tug|autonomous multi ?vehicle|autonomous navigation|mechanistically guided|pursuit evasion|bipartite formation|\buavs?\b|\busvs?\b|\bugvs?\b|\bauvs?\b|\buuvs?\b/,
-      underwater: /underwater|subsea|sonar|acoustic|bathymetr|world model|\bauvs?\b|\buuvs?\b/,
-      "multi-agent":
-        /multi ?agent|cooperative|swarm|formation|consensus|platoon|distributed|bipartite|multi ?vehicle|synchronization|leader following|flocking/,
-      mobile: /mobile robot|ground (?:robot|vehicle)|wheeled robot|autonomous multi ?vehicle|escort control of multiple vehicles|\bugvs?\b/,
-      spacecraft: /spacecraft|satellite|orbital|rendezvous|space weather/,
-      nonlinear:
-        /nonlinear|output regulation|extremum seeking|adaptive|nmpc|mpc|euler lagrange|virtual oscillator|disturbance rejection|robust output|robust optimization|safe learning|safeguard/,
-      learning:
-        /learning|neural network|spiking|predictive coding|gaussian process|parameter learning|data driven|mechanistically|residual|koopman|reinforcement/,
-      battery: /batter(y|ies)|lithium ion/,
-      marine: /vessel|surface vehicle|autonomous tug|marine|maritime|berthing|\busv/,
-      aerial: /quadrotor|air ground|aerial|balloon|aircraft|drone|\buav/,
-    };
     const normalize = (text) =>
       text
         .toLowerCase()
         .normalize("NFKD")
         .replace(/[\u0300-\u036f]/g, "")
-        .replace(/[–—‐‑-]/g, " ");
+        .replace(/[–—‐‑-]+/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+
+    // Match titles, never journal names. Papers can belong to more than one topic.
+    // New Scholar entries are classified by the same rules as curated entries.
+    const topics = {
+      embodied:
+        /safe learning|safeguard|lidar|sonar|underwater|subsea|world model|koopman|spiking|reinforcement learning|digital twin|air ground|quadrotor|spacecraft|mobile robot|surface vehicle|autonomous tug|autonomous multi ?vehicle|autonomous navigation|mechanistically guided|pursuit evasion|bipartite formation|gaussian process|\b(?:uav|usv|ugv|auv|uuv)s?\b/,
+      perception:
+        /perception|lidar|sonar|localization|pose estimation|state (?:estimation|monitoring)|observer|filtering|parameter estimation|adaptive estimation/,
+      marine: /vessel|surface vehicle|autonomous tug|marine|maritime|berthing|\busvs?\b/,
+      aerial: /quadrotor|air ground|aerial|balloon|aircraft|drone|\buavs?\b/,
+      mobile: /mobile robot|ground (?:robot|vehicle)|wheeled robot|autonomous multi ?vehicle|escort control of multiple vehicles|platoon|\bugvs?\b/,
+      spacecraft: /spacecraft|satellite|orbital|rendezvous|space weather/,
+      battery: /batter(?:y|ies)|lithium ion/,
+      nonlinear:
+        /nonlinear|output regulation|extremum seeking|adaptive|\bn?mpc\b|euler lagrange|virtual oscillator|disturbance rejection|robust output|robust optimization|safe learning|safeguard|optimal|linear quadratic|pursuit evasion/,
+      learning:
+        /learning|neural network|spiking|predictive coding|gaussian process|data driven|mechanistically|residual|koopman|reinforcement|digital twin|physics informed/,
+      "multi-agent":
+        /multi ?agent|cooperati|collaborative berthing|swarm|\bformation\b|consensus|platoon|distributed|bipartite|multi ?vehicle|synchronization|leader following|flocking/,
+    };
+    const venueAliases = [
+      ["transactions on automatic control", "TAC"],
+      ["transactions on control systems technology", "TCST"],
+      ["transactions on control of network systems", "TCNS"],
+      ["transactions on neural networks and learning systems", "TNNLS"],
+      ["transactions on aerospace and electronic systems", "TAES"],
+      ["internet of things journal", "IoT IoTJ IoT-J"],
+      ["transactions on intelligent transportation systems", "TITS"],
+      ["transactions on mechatronics", "TMECH"],
+      ["international journal of robust and nonlinear control", "IJRNC"],
+      ["nature communications", "Nat Commun"],
+      ["international conference on control and automation", "ICCA"],
+      ["conference on decision and control", "CDC"],
+      ["american control conference", "ACC"],
+      ["chinese control conference", "CCC"],
+      ["european control conference", "ECC"],
+    ];
+
     const groups = Array.from(document.querySelectorAll("#archive ol"), (list) => {
       const heading = list.previousElementSibling;
       const value = heading.textContent.trim();
       year.add(new Option(value, value));
       const papers = Array.from(list.children, (item) => {
         const fields = item.querySelectorAll("h3, .authors, .venue");
-        const title = normalize(fields[0].textContent);
-        const aliases = [];
-        if (topics.mobile.test(title)) aliases.push("mobile robotics mobile robots ground robots");
-        if (topics.embodied.test(title)) aliases.push("embodied ai embodied intelligence physical ai");
-        if (fields[2].textContent.includes("IEEE Transactions on Control Systems Technology")) aliases.push("IEEE TCST");
-        return {
-          item,
-          title,
-          text: normalize([value, ...Array.from(fields, (field) => field.textContent), ...aliases].join(" ")),
-        };
+        const [title, authors, venue] = Array.from(fields, (field) => normalize(field.textContent));
+        const source = fields[0].querySelector("a")?.getAttribute("href") || "";
+        const doi = source.startsWith("https://doi.org/") ? source : "";
+        const tags = new Set(Object.keys(topics).filter((name) => topics[name].test(title)));
+        const aliases = venueAliases.filter(([name]) => venue.includes(name)).map(([, alias]) => alias);
+        if (tags.has("mobile")) aliases.push("mobile robotics mobile robots ground robots");
+        if (tags.has("embodied")) aliases.push("embodied ai embodied intelligence physical ai");
+        if (title.includes("reinforcement learning")) aliases.push("RL");
+        if (title.includes("gaussian process")) aliases.push("GP");
+        if (title.includes("linear quadratic regulation")) aliases.push("LQR");
+        if (title.includes("unmanned surface vehicle")) aliases.push("USV");
+        const text = normalize([value, title, authors, venue, doi, ...aliases].join(" "));
+        return { item, tags, text, tokens: new Set(text.split(/[^a-z0-9]+/)) };
       });
       return { list, heading, value, papers };
     });
+    // Short journal names must match whole words, e.g. ICCA must not match Riccati.
+    const acronyms = new Set(venueAliases.flatMap(([, alias]) => alias.toLowerCase().split(" ")).concat("rl", "gp", "lqr", "usv"));
     function filter() {
-      const words = normalize(search.value.trim()).split(/\s+/);
+      const words = normalize(search.value).split(/\s+/);
       let count = 0;
       for (const group of groups) {
         const before = count;
-        for (const { item, title, text } of group.papers) {
+        for (const { item, tags, text, tokens } of group.papers) {
           const show =
-            (!topic.value || topics[topic.value].test(title)) &&
+            (!topic.value || tags.has(topic.value)) &&
             (!year.value || year.value === group.value) &&
-            words.every((word) => text.includes(word));
+            words.every((word) => (acronyms.has(word) ? tokens.has(word) : text.includes(word)));
           item.hidden = !show;
           if (show) count++;
         }
@@ -1193,6 +1404,7 @@
         if (field.value) url.searchParams.set(field.name, field.value);
         else url.searchParams.delete(field.name);
       }
+      if (url.hash && document.getElementById(url.hash.slice(1))?.closest("li[hidden]")) url.hash = "";
       if (url.href !== location.href) history.replaceState(null, "", url);
     }
     const params = new URLSearchParams(location.search);
@@ -1227,5 +1439,6 @@
       setTimeout(() => (button.textContent = "Copy BibTeX"), 2400);
     });
   }
+
   document.addEventListener("DOMContentLoaded", start, { once: true });
 })();

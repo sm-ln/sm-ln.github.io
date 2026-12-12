@@ -28,7 +28,16 @@
       {%- endfor %}
     </div>
     <div class="venue">
-      {{ entry.journal | default: entry.booktitle | default: entry.school | strip_html | escape_once -}}
+      {% assign venue = entry.journal | default: entry.booktitle | default: entry.school %}
+      {% if entry.journal contains 'arXiv preprint' %}
+        {% assign venue = venue | remove_first: 'arXiv preprint ' %}
+        Preprint ·
+      {% elsif entry.type == 'phdthesis' %}
+        Doctoral thesis ·
+      {% elsif entry.type == 'inproceedings' %}
+        Conference paper ·
+      {% endif %}
+      {{ venue | strip_html | escape_once -}}
       {%- if entry.volume %} {{ entry.volume }}{% endif -%}
       {%- if entry.number %}({{ entry.number }}){% endif -%}
       {%- if entry.pages %}, {{ entry.pages | replace: '--', '–' }}{% endif %}
