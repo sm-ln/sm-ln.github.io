@@ -8,26 +8,78 @@
   } catch {}
   root.dataset.theme = theme;
 
-  // Retain the existing regional display rule on the public domain only.
-  // A failed or stalled lookup must never leave a blank page.
-  if (location.hostname === "sm-ln.github.io") {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3500);
-    root.classList.add("checking");
-    fetch("https://ipapi.co/json/", { signal: controller.signal, referrerPolicy: "no-referrer" })
-      .then((response) => response.json())
-      .then((data) => {
-        if (data.country_code === "CN") {
-          root.classList.add("unavailable");
-          document.title = "404 Not Found";
-        }
-      })
-      .catch(() => {})
-      .finally(() => {
+  // This is a display check on static Pages. The shimin.ca proxy can also
+  // reject the request at the edge, before returning HTML or any media.
+  const regions = new Set(
+    "AD AE AF AG AI AL AM AO AQ AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BV BW BY BZ CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GS GT GU GW GY HK HM HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TF TG TH TJ TK TL TM TN TO TR TT TV TW TZ UA UG UM US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW".split(
+      " "
+    )
+  );
+  const edge = ["www.shimin.ca", "shimin.ca"].includes(location.hostname);
+
+  async function lookupRegion() {
+    const services = edge ? ["/_region"] : ["https://api.country.is/", "https://get.geojs.io/v1/ip/country.json"];
+    for (const endpoint of services) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 3200);
+      try {
+        const response = await fetch(endpoint, {
+          credentials: "omit",
+          cache: "no-store",
+          referrerPolicy: "no-referrer",
+          redirect: "error",
+          signal: controller.signal,
+        });
+        if (edge && response.status === 403) return "CN";
+        if (!response.ok) continue;
+        const data = await response.json();
+        if (data.error || typeof data.country !== "string") continue;
+        const code = data.country.trim().toUpperCase();
+        if (regions.has(code)) return code;
+      } catch {
+        // A network error or malformed response is never permission to show content.
+      } finally {
         clearTimeout(timeout);
-        root.classList.remove("checking");
-      });
+      }
+    }
+    return null;
   }
+
+  async function start() {
+    const view = $("#site-view");
+    const access = $("#access");
+    // Do not mix a cached layout with a different generation of the access script.
+    if (!view || !access) {
+      document.body.replaceChildren("Please refresh this page to verify access.");
+      return;
+    }
+    const code = await lookupRegion().catch(() => null);
+    if (code === "CN") {
+      view.remove();
+      document.title = "404 Not Found";
+      access.classList.add("denied");
+      access.textContent = document.title;
+      return;
+    }
+    if (!code) {
+      view.remove();
+      $("#access-message").textContent = "We couldn’t verify your region. Please try again.";
+      $("#retry").hidden = false;
+      return;
+    }
+
+    // Keep markup and media inert until a non-mainland region has been confirmed.
+    document.body.replaceChildren(view.content);
+    init();
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    window.addEventListener("pagehide", (event) => {
+      if (event.persisted) document.body.hidden = true;
+    });
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) location.reload();
+    });
+  }
+
   function init() {
     const nav = $("#nav");
     const menu = $("#menu");
@@ -197,5 +249,5 @@
       setTimeout(() => (button.textContent = "Copy BibTeX"), 2400);
     });
   }
-  document.addEventListener("DOMContentLoaded", init);
+  document.addEventListener("DOMContentLoaded", start, { once: true });
 })();
