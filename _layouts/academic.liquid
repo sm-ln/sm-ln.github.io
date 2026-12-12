@@ -39,8 +39,8 @@
           ><img src="{{ '/assets/academic/mark.svg' | relative_url }}" width="38" height="38" alt="">Shimin Wang</a
         >
         <nav aria-label="Main" id="nav">
-          {% assign labels = 'About,Research,Publications,Datasets,People,Teaching' | split: ',' %}
-          {% assign paths = '/,/#research,/publications/,/datasets/,/people/,/teaching/' | split: ',' %}
+          {% assign labels = 'About,Research,Publications,Videos,Datasets,People,Teaching' | split: ',' %}
+          {% assign paths = '/,/#research,/publications/,/videos/,/datasets/,/people/,/teaching/' | split: ',' %}
           {% for label in labels %}
             {% assign path = paths[forloop.index0] %}
             <a
