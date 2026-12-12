@@ -5,6 +5,7 @@ title: Teaching
 description: Courses taught by Shimin Wang at Lingnan University, Hong Kong.
 ---
 
+<p class="section-kicker">Graduate &amp; Undergraduate Instruction</p>
 <h1>Teaching</h1>
 <p class="lead">School of Data Science, Lingnan University, Hong Kong</p>
 <div class="rows">

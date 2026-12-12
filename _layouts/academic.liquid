@@ -13,12 +13,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="referrer" content="strict-origin">
     <meta name="author" content="Shimin Wang">
-    <meta name="theme-color" content="#040811">
+    <meta name="theme-color" content="#030711">
     <meta property="og:type" content="website">
-    <meta property="og:title" content="{% unless page.url == '/' %}{{ page.title | escape }} | {% endunless %}Shimin Wang · Robotics and Control">
+    <meta property="og:title" content="{% unless page.url == '/' %}{{ page.title | escape }} | {% endunless %}Shimin Wang · Embodied AI &amp; Autonomous Systems">
     <meta property="og:description" content="{{ page.description | default: site.description | strip | escape }}">
-    <meta property="og:image" content="{{ '/assets/academic/orbit-hero.webp' | absolute_url }}">
-    <meta property="og:image:alt" content="Concept illustration of a satellite in Earth orbit">
+    <meta property="og:image" content="{{ '/assets/academic/embodied-hero.jpg' | absolute_url }}">
+    <meta property="og:image:alt" content="Concept illustration uniting autonomous spacecraft, quadrotor, surface vessel, underwater AUV with sonar world model, and ground robots in a cross-domain Embodied AI network">
     <meta name="description" content="{{ page.description | default: site.description | strip | escape }}">
     {% if site.noindex %}<meta name="robots" content="noindex, nofollow">{% endif %}
     <meta
@@ -27,13 +27,13 @@
     >
     <title>
       {% unless page.url == '/' %}{{ page.title }} | {% endunless %}
-      Shimin Wang · Lingnan University, Hong Kong
+      Shimin Wang · Embodied AI &amp; Autonomous Systems
     </title>
     <link rel="canonical" href="{{ page.url | absolute_url }}">
-    <link rel="icon" href="{{ '/assets/academic/mark.svg' | relative_url }}?v=orbit1">
+    <link rel="icon" href="{{ '/assets/academic/mark.svg' | relative_url }}?v=embodied1">
     <link rel="preload" href="{{ '/assets/academic/dm-sans.woff2' | relative_url }}" as="font" type="font/woff2" crossorigin>
-    <link rel="stylesheet" href="{{ '/assets/academic/main.css' | relative_url }}?v=orbit1">
-    <script src="{{ '/assets/academic/site.js' | relative_url }}?v=orbit1" defer></script>
+    <link rel="stylesheet" href="{{ '/assets/academic/main.css' | relative_url }}?v=embodied1">
+    <script src="{{ '/assets/academic/site.js' | relative_url }}?v=embodied1" defer></script>
   </head>
   <body id="top">
     <div id="access" role="status">
@@ -52,12 +52,17 @@
         <symbol id="search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7.5"/><path d="m16 16 5 5"/></symbol>
         <symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 14.7A9 9 0 0 1 9.3 3.2a9.1 9.1 0 1 0 11.5 11.5Z"/></symbol>
         <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.6 1.6m12.8 12.8L20 20M20 4l-1.6 1.6M5.6 18.4 4 20"/></symbol>
+        <symbol id="play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6.5 4.8a1.4 1.4 0 0 1 2.1-1.2l11.2 7.2a1.4 1.4 0 0 1 0 2.4l-11.2 7.2a1.4 1.4 0 0 1-2.1-1.2Z"/></symbol>
       </svg>
       <header class="header">
         <div class="wrap bar">
-          <a class="brand" href="{{ '/' | relative_url }}"
-            ><img src="{{ '/assets/academic/mark.svg' | relative_url }}?v=orbit1" width="45" height="35" alt="">Shimin Wang</a
-          >
+          <a class="brand" href="{{ '/' | relative_url }}">
+            <img src="{{ '/assets/academic/mark.svg' | relative_url }}?v=embodied1" width="45" height="35" alt="">
+            <span class="brand-lockup">
+              <span class="brand-name">Shimin Wang</span>
+              <span class="brand-sub">Embodied AI · Control</span>
+            </span>
+          </a>
           <nav aria-label="Main" id="nav">
             {% assign labels = 'Home,Research,Publications,Videos,Datasets,People,Teaching' | split: ',' %}
             {% assign paths = '/,/#research,/publications/,/videos/,/datasets/,/people/,/teaching/' | split: ',' %}
@@ -101,13 +106,13 @@
       </main>
       <footer>
         <div class="wrap end">
-          <span>© {{ site.time | date: '%Y' }} Shimin Wang</span>
+          <span class="end-brand">© {{ site.time | date: '%Y' }} Shimin Wang · Embodied AI &amp; Autonomous Systems</span>
           {% if page.url == '/' %}
             <details class="credits">
               <summary>Image credits</summary>
               <p>
-                The satellite, vessel and drone on this page are AI-generated concept illustrations. The
-                <a class="text-link" href="{{ '/videos/' | relative_url }}">research videos</a> show simulations and laboratory footage from our work.
+                The cross-domain unmanned systems overview, satellite, drone, surface vessel, underwater AUV, and ground-robot fleet illustrations on this page are AI-generated concept visuals. The
+                <a class="text-link" href="{{ '/videos/' | relative_url }}">research videos</a> show authentic simulations and laboratory footage from our work.
               </p>
             </details>
           {% endif %}

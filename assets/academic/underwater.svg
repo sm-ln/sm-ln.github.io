@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 138" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<title>Autonomous underwater vehicle using multi-baseline sonar to reconstruct a 3D subsea world model</title>
+<defs>
+  <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fffafb" stop-opacity="1"/>
+    <stop offset="0.38" stop-color="#f2e4e8" stop-opacity="1"/>
+    <stop offset="0.78" stop-color="#c9b4ba" stop-opacity="1"/>
+    <stop offset="1" stop-color="#9d1f38" stop-opacity="1"/>
+  </linearGradient>
+  <linearGradient id="metal" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#620014" stop-opacity="1"/>
+    <stop offset="0.5" stop-color="#c45366" stop-opacity="1"/>
+    <stop offset="1" stop-color="#620014" stop-opacity="1"/>
+  </linearGradient>
+  <linearGradient id="cone" x1="0.5" y1="0" x2="0.5" y2="1">
+    <stop offset="0" stop-color="#9d1f38" stop-opacity="0.24"/>
+    <stop offset="1" stop-color="#9d1f38" stop-opacity="0.03"/>
+  </linearGradient>
+  <linearGradient id="mesh" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#8b959e" stop-opacity="0.1"/>
+    <stop offset="0.25" stop-color="#9d1f38" stop-opacity="0.72"/>
+    <stop offset="0.75" stop-color="#9d1f38" stop-opacity="0.78"/>
+    <stop offset="1" stop-color="#8b959e" stop-opacity="0.1"/>
+  </linearGradient>
+</defs>
+<!-- 3D wireframe bathymetric underwater world model mesh -->
+<g stroke="url(#mesh)" stroke-width="0.72">
+  <path d="M22 108Q72 104 114 96T196 92T278 102T338 106"/>
+  <path d="M18 116Q76 112 122 102T204 99T284 110T342 114"/>
+  <path d="M16 124Q82 120 130 109T212 107T290 118T344 123"/>
+  <path d="M24 132Q92 127 140 117T220 115T296 126T336 130"/>
+  <path d="M56 104L38 131M92 99L78 128M128 95L120 123M164 92L162 118M200 92L204 117M236 96L244 121M272 101L284 125M308 104L322 128" opacity="0.72"/>
+</g>
+<!-- Multi-beam sonar reconstruction fan from AUV -->
+<path d="M182 54L104 106Q182 116 266 105Z" fill="url(#cone)" stroke="#9d1f38" stroke-width="0.85" stroke-dasharray="3.5 3"/>
+<path d="M182 54L138 109M182 54L182 111M182 54L226 109" stroke="#9d1f38" stroke-width="0.6" opacity="0.55" stroke-dasharray="2 2.5"/>
+<!-- Multi-baseline acoustic ranging links & wavefront arcs -->
+<path d="M74 112L174 48L290 112" stroke="#9d1f38" stroke-width="1.05" stroke-dasharray="3 3"/>
+<path d="M74 112Q182 122 290 112" stroke="#620014" stroke-width="0.8" stroke-dasharray="4 3" opacity="0.7"/>
+<path d="M84 99a16 16 0 0 1 8 11" stroke="#9d1f38" stroke-width="0.85" opacity="0.72"/>
+<path d="M90 92a25 25 0 0 1 12 17" stroke="#9d1f38" stroke-width="0.75" opacity="0.54"/>
+<path d="M279 99a16 16 0 0 0 -8 11" stroke="#9d1f38" stroke-width="0.85" opacity="0.72"/>
+<path d="M273 92a25 25 0 0 0 -12 17" stroke="#9d1f38" stroke-width="0.75" opacity="0.54"/>
+<!-- Seabed multi-baseline transponder beacons -->
+<g transform="translate(74 112)">
+  <path d="M-8 6L-4 -3H4L8 6Z" fill="url(#wall)" stroke="#620014" stroke-width="0.95"/>
+  <path d="M0 -3V-10" stroke="#620014" stroke-width="1.3"/>
+  <circle cx="0" cy="-11" r="2.6" fill="#fffafb" stroke="#9d1f38" stroke-width="1.3"/>
+</g>
+<g transform="translate(290 112)">
+  <path d="M-8 6L-4 -3H4L8 6Z" fill="url(#wall)" stroke="#620014" stroke-width="0.95"/>
+  <path d="M0 -3V-10" stroke="#620014" stroke-width="1.3"/>
+  <circle cx="0" cy="-11" r="2.6" fill="#fffafb" stroke="#9d1f38" stroke-width="1.3"/>
+</g>
+<!-- Sampled 3D world model keypoint nodes on seabed -->
+<circle cx="128" cy="95" r="2.1" fill="#fffafb" stroke="#9d1f38" stroke-width="1.15"/>
+<circle cx="164" cy="92" r="2.1" fill="#fffafb" stroke="#9d1f38" stroke-width="1.15"/>
+<circle cx="200" cy="92" r="2.1" fill="#fffafb" stroke="#9d1f38" stroke-width="1.15"/>
+<circle cx="236" cy="96" r="2.1" fill="#fffafb" stroke="#9d1f38" stroke-width="1.15"/>
+<!-- Autonomous Underwater Vehicle (AUV) -->
+<g transform="translate(178 44) rotate(-5)">
+  <!-- Aft ducted thruster & cruciform fins -->
+  <path d="M-66 -9L-52 -7V7L-66 9Z" fill="url(#metal)" stroke="#620014" stroke-width="1.05"/>
+  <path d="M-55 -16L-40 -9V9L-55 16L-48 0Z" fill="#9d1f38" stroke="#620014" stroke-width="0.95"/>
+  <ellipse cx="-66" cy="0" rx="2.8" ry="8.8" fill="#620014" stroke="#620014" stroke-width="0.8"/>
+  <!-- Main pressure hull -->
+  <path d="M-50 -10H36C52 -10 64 -5 67 0C64 5 52 10 36 10H-50Z" fill="url(#wall)" stroke="#620014" stroke-width="1.25"/>
+  <!-- Dorsal acoustic antenna & sensor fairing -->
+  <path d="M-12 -10L-6 -19H12L17 -10Z" fill="#fffafb" stroke="#620014" stroke-width="1"/>
+  <path d="M2 -19V-25" stroke="#620014" stroke-width="1.35"/>
+  <circle cx="2" cy="-26" r="1.9" fill="#9d1f38"/>
+  <!-- Hull telemetry bands & optical nose dome -->
+  <path d="M-24 -10V10M20 -10V10M38 -9.6V9.6" stroke="#620014" stroke-width="0.85" opacity="0.72"/>
+  <path d="M-14 0H12" stroke="#9d1f38" stroke-width="1.4"/>
+  <path d="M52 -7.4C60 -5.6 65 -2.6 67 0C65 2.6 60 5.6 52 7.4C55 3 55 -3 52 -7.4Z" fill="#620014" stroke="#620014" stroke-width="0.9"/>
+  <!-- Ventral multibeam sonar transducer pod -->
+  <path d="M-6 10H16L13 15H-3Z" fill="url(#metal)" stroke="#620014" stroke-width="0.95"/>
+  <!-- Dive plane wing -->
+  <path d="M2 2L18 2L12 8L-4 8Z" fill="#fffafb" stroke="#620014" stroke-width="0.95"/>
+</g>
+<!-- Subtle water depth reference ticks -->
+<path d="M22 22h10M22 36h6M22 50h10M22 64h6" stroke="#8b959e" stroke-width="0.75" opacity="0.55"/>
+<path d="M328 22h10M332 36h6M328 50h10M332 64h6" stroke="#8b959e" stroke-width="0.75" opacity="0.55"/>
+</svg>
