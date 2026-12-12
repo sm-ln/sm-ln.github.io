@@ -245,7 +245,6 @@ demos:
         <a href="{{ '/people/#join-group' | relative_url }}" class="hud-pill"><span class="pulse-dot" aria-hidden="true"></span>Open Positions <svg class="icon" aria-hidden="true"><use href="#diagonal"/></svg></a>
       </p>
       <h1 id="position">Embodied <span>intelligence.</span></h1>
-      <p class="intro-name"><a href="#profile">Shimin Wang</a> · Assistant Professor<br><a href="{{ site.faculty_url }}">Lingnan University, Hong Kong</a></p>
       <div class="mission-deck">
         {% for scene in page.scenes %}
           <p class="mission mission-item" aria-hidden="{% if forloop.first %}false{% else %}true{% endif %}">
