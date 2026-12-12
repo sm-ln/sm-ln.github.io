@@ -88,6 +88,7 @@
     const topic = form.elements.topic;
     const topics = {
       "multi-agent": /multi ?agent|cooperative|swarm|formation|consensus|platoon|distributed|bipartite|multi ?vehicle/,
+      mobile: /mobile robot|ground (?:robot|vehicle)|wheeled robot|autonomous multi ?vehicle|\bugvs?\b/,
       learning: /learning|neural network|gaussian process|machine learning|data driven/,
       battery: /batter(y|ies)|lithium ion/,
       marine: /vessel|surface vehicle|autonomous tug|marine|maritime|berthing|\busv/,
@@ -105,10 +106,14 @@
       year.add(new Option(value, value));
       const papers = Array.from(list.children, (item) => {
         const fields = item.querySelectorAll("h3, .authors, .venue");
+        const title = normalize(fields[0].textContent);
+        const aliases = [];
+        if (topics.mobile.test(title)) aliases.push("mobile robotics mobile robots ground robots");
+        if (fields[2].textContent.includes("IEEE Transactions on Control Systems Technology")) aliases.push("IEEE TCST");
         return {
           item,
-          title: normalize(fields[0].textContent),
-          text: normalize(value + " " + Array.from(fields, (field) => field.textContent).join(" ")),
+          title,
+          text: normalize([value, ...Array.from(fields, (field) => field.textContent), ...aliases].join(" ")),
         };
       });
       return { list, heading, value, papers };
