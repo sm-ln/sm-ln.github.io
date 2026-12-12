@@ -659,6 +659,26 @@ footer {
 .end .text-link {
   margin-left: auto;
 }
+#privacy {
+  margin: 0;
+  max-width: 100%;
+}
+#privacy summary {
+  font: inherit;
+  color: inherit;
+  max-width: 100%;
+}
+#privacy[open] {
+  order: 1;
+  flex-basis: 100%;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+#privacy p {
+  max-width: 76ch;
+  margin: 10px 0 0;
+  user-select: text;
+}
 .up {
   transform: rotate(-90deg);
 }
