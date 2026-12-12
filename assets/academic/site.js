@@ -71,6 +71,24 @@
       window.addEventListener("scroll", current, { passive: true });
     }
     if ($("#archive")) initPublications();
+    const videos = document.querySelectorAll(".film video");
+    for (const video of videos) {
+      const start = video.nextElementSibling;
+      if (!video.canPlayType("video/mp4")) continue;
+      video.controls = false;
+      start.hidden = false;
+      start.onclick = () => {
+        start.hidden = true;
+        video.controls = true;
+        video.focus({ preventScroll: true });
+        video.play().catch(() => {
+          video.controls = true;
+        });
+      };
+      video.onplay = () => {
+        for (const other of videos) if (other !== video && !other.paused) other.pause();
+      };
+    }
     // Keep the existing copy restrictions outside contact, search and citation controls.
     const interactive = "input, select, pre, a, button, summary";
     document.addEventListener("contextmenu", (e) => {
@@ -87,9 +105,13 @@
     const year = form.elements.year;
     const topic = form.elements.topic;
     const topics = {
-      "multi-agent": /multi ?agent|cooperative|swarm|formation|consensus|platoon|distributed|bipartite|multi ?vehicle/,
-      mobile: /mobile robot|ground (?:robot|vehicle)|wheeled robot|autonomous multi ?vehicle|\bugvs?\b/,
-      learning: /learning|neural network|gaussian process|machine learning|data driven/,
+      "multi-agent":
+        /multi ?agent|cooperative|swarm|formation|consensus|platoon|distributed|bipartite|multi ?vehicle|synchronization|leader following|flocking/,
+      mobile: /mobile robot|ground (?:robot|vehicle)|wheeled robot|autonomous multi ?vehicle|escort control of multiple vehicles|\bugvs?\b/,
+      spacecraft: /spacecraft|satellite|orbital|rendezvous|space weather/,
+      nonlinear:
+        /nonlinear|output regulation|extremum seeking|adaptive|nmpc|euler lagrange|virtual oscillator|disturbance rejection|robust output|robust optimization/,
+      learning: /learning|neural network|gaussian process|parameter learning|data driven/,
       battery: /batter(y|ies)|lithium ion/,
       marine: /vessel|surface vehicle|autonomous tug|marine|maritime|berthing|\busv/,
       aerial: /quadrotor|air ground|aerial|balloon|aircraft|drone|\buav/,
