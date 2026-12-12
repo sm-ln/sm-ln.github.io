@@ -1,4 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 40" fill="none">
-  <path fill="#fff" d="M29 8H10L3 18l2.4 5h11L14 26.5H4L0 32h17l5.2-8L19 17H11l2.5-3.5H25z"/>
-  <path fill="#66e4ff" d="M29 8l-1.1 14.1L37.7 8h3l-1 14L46 8h6L41 32h-6.8l.6-10.6L27.5 32H22l1.7-18.5z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 80" fill="none">
+  <title>HALO Lab</title>
+  <defs>
+      <linearGradient id="ivory" x1="5" y1="18" x2="46" y2="75" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#ffffff"/><stop offset="1" stop-color="#b3d9f6"/>
+      </linearGradient>
+      <linearGradient id="ion" x1="53" y1="29" x2="91" y2="63" gradientUnits="userSpaceOnUse">
+        <stop stop-color="#80ffde"/><stop offset=".65" stop-color="#47d5ff"/><stop offset="1" stop-color="#648dff"/>
+      </linearGradient>
+    </defs>
+    <g transform="translate(0 -2)">
+    <path fill="#f7fcff" d="m5 18 12-6 12 6-12 6zM36 32l14-7v14ZM17 38l12-6 19 9.5-12 6Z"/>
+    <path fill="#6391bd" d="m17 24 12-6v14l-12 6zm0 26 12-6v14l-12 6Z"/>
+    <path fill="url(#ivory)" d="m5 18 12 6v14l19 9.5V32l14 7v40l-14-7V59.5l-19-9.5v14L5 58Z"/>
+    <path fill="#bbfffa" d="M50 39V25l14 7ZM64 58l-12-6 31-15.5 12 6Z"/>
+    <path fill="url(#ion)" d="M50 39l14-7v26l31-15.5v14L50 79Z"/>
+    <path fill="#c5faff" d="M63 12 75 6l12 6-12 6Z"/>
+    <path fill="#5393f3" d="m63 12 12 6v12l-12-6Z"/>
+    <path fill="#53e7ff" d="m75 18 12-6v12l-12 6Z"/>
+    </g>
 </svg>
