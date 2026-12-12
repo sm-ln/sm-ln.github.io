@@ -71,7 +71,7 @@
     // Keep markup and media inert until a non-mainland region has been confirmed.
     document.body.replaceChildren(view.content);
     init();
-    setupAnalytics();
+    setupAnalytics(code);
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
     window.addEventListener("pagehide", (event) => {
       if (event.persisted) document.body.hidden = true;
@@ -81,7 +81,12 @@
     });
   }
 
-  function setupAnalytics() {
+  function setupAnalytics(country) {
+    // Keep the original shimin.ca exclusion for the EEA, United Kingdom and Switzerland on every host.
+    const excluded = "AT BE BG CH CY CZ DE DK EE ES FI FR GB GR HR HU IE IS IT LI LT LU LV MT NL NO PL PT RO SE SI SK AX GF GP MQ RE YT MF".split(
+      " "
+    );
+    if (excluded.includes(country)) return;
     const privacy = $("#privacy");
     if (!privacy || location.protocol !== "https:" || window.self !== window.top) return;
     const tokens = privacy.dataset;
@@ -96,7 +101,9 @@
     if (!/^\/(?:publications\/|people\/|teaching\/|datasets\/|videos\/)?$/.test(location.pathname) || location.search) return;
     privacy.querySelector("summary").textContent = "Privacy & cookie-free analytics";
     $("#analytics-notice").hidden = false;
+    if ($("script[data-cf-beacon]")) return;
     const beacon = document.createElement("script");
+    beacon.type = "module";
     beacon.src = "https://static.cloudflareinsights.com/beacon.min.js";
     beacon.async = true;
     beacon.referrerPolicy = "no-referrer";
