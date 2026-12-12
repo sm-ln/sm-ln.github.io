@@ -1,0 +1,44 @@
+---
+---
+{% assign source = entry.url %}
+{% if entry.doi %}{% assign source = entry.doi | prepend: 'https://doi.org/' %}{% endif %}
+{% unless source %}{% assign source = entry.title | url_encode | prepend: 'https://scholar.google.com/scholar?q=' %}{% endunless %}
+<article id="{{ key | escape }}" class="paper" data-year="{{ entry.year | escape }}">
+  {% if page.url == '/' -%}
+    <span class="year">{{ entry.year }}</span>
+  {%- endif %}
+  <div>
+    <h3>
+      <a href="{{ source | escape }}">
+        {{- entry.title | strip_html | escape_once }}
+        <svg class="icon">
+          <use href="#diagonal"/>
+        </svg>
+      </a>
+    </h3>
+    <div class="authors">
+      {% for a in entry.author_array -%}
+        {%- unless forloop.first %}, {% endunless -%}
+        {%- if a.last == 'Wang' and a.first == 'Shimin' -%}
+          <strong>Shimin Wang</strong>
+        {%- else -%}
+          {{- a.first | escape }}
+          {{ a.last | escape -}}
+        {%- endif -%}
+      {%- endfor %}
+    </div>
+    <div class="venue">
+      {{ entry.journal | default: entry.booktitle | default: entry.school | strip_html | escape_once -}}
+      {%- if entry.volume %} {{ entry.volume }}{% endif -%}
+      {%- if entry.number %}({{ entry.number }}){% endif -%}
+      {%- if entry.pages %}, {{ entry.pages | replace: '--', '–' }}{% endif %}
+    </div>
+    {% unless page.url == '/' %}
+      <details>
+        <summary>BibTeX</summary>
+        <pre>{{ entry.bibtex | escape }}</pre>
+        <button class="copy button" type="button">Copy BibTeX</button>
+      </details>
+    {% endunless %}
+  </div>
+</article>

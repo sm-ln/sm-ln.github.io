@@ -1,33 +1,44 @@
-
 name: Sync Google Scholar Publications
 
 on:
   schedule:
-    - cron: '0 0 * * 0' # 设定为每周日午夜自动运行一次
-  workflow_dispatch:    # 允许你在 GitHub Actions 页面手动点击运行
+    - cron: "17 22 * * *" # 06:17 Hong Kong time
+  workflow_dispatch:
+
+concurrency:
+  group: scholar-publications
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: write
 
 jobs:
   update-publications:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v3
-
-      - name: Set up Python
-        uses: actions/setup-python@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
         with:
-          python-version: '3.10'
-
-      - name: Install scholarly
-        run: pip install scholarly
-
-      - name: Run Scholar fetch script
+          python-version: "3.13"
+      - name: Test the importer
+        run: python -m unittest discover -s _tests
+      - name: Check Google Scholar for new papers
         run: python update_bib.py
-
-      - name: Commit and Push changes
+      - name: Publish only when the bibliography changed
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
-          git add _bibliography/papers.bib
-          git commit -m "chore: auto-update publications from Google Scholar" || exit 0
-          git push
+          if git diff --quiet -- _bibliography/papers.bib; then
+            echo "No new papers." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- _bibliography/papers.bib
+          git commit -m "chore: import new Google Scholar publications"
+          git push origin HEAD:main
+          # A push made by GITHUB_TOKEN does not trigger another push workflow.
+          gh workflow run deploy.yml --ref main

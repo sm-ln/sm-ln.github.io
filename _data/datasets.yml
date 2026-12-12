@@ -1,0 +1,9 @@
+# Add each public release to this list. With no releases, the page shows "Coming soon".
+# Replace [] with entries like the following, using real values.
+# - title: "Dataset title"
+#   version: "1.0"
+#   description: "Scope, file formats and size"
+#   url: "https://doi.org/..."
+#   license: "License name"
+#   citation: "Authors, year, title, repository and DOI"
+releases: []
