@@ -2,22 +2,23 @@
 layout: academic
 permalink: /people/
 title: People
-description: Members of Shimin Wang’s research group at Lingnan University, Hong Kong.
+description: Members of Shimin Wang’s Embodied AI and Autonomous Systems research group at Lingnan University, Hong Kong.
 ---
 
+<p class="section-kicker">Embodied AI &amp; Autonomous Systems Group</p>
 <h1>People</h1>
-<p class="lead">Research group at Lingnan University, Hong Kong</p>
+<p class="lead">Research team at the School of Data Science, Lingnan University, Hong Kong</p>
 <div class="rows">
   <article class="record">
-    <div class="kicker">Principal investigator</div>
+    <div class="kicker">Principal investigator<span>Lingnan · MIT Adjunct</span></div>
     <div>
       <h2>Shimin Wang</h2>
-      <p>Assistant Professor, Division of Industrial Data Science</p>
+      <p>Assistant Professor, Division of Industrial Data Science. Research spans Embodied AI, nonlinear and optimal control, safe machine learning, underwater sonar world models, and multi-agent autonomy across orbit, air, sea, subsea, and ground platforms.</p>
       <a class="text-link" href="{{ '/#profile' | relative_url }}">Faculty profile <svg class="icon"><use href="#right"/></svg></a>
     </div>
   </article>
   <article class="record">
-    <div class="kicker">Postdoctoral fellow</div>
+    <div class="kicker">Postdoctoral fellow<span>Control &amp; Optimization</span></div>
     <div>
       <h2>Shiqi Zhang</h2>
       <p>Shiqi earned his bachelor’s degree in 2017 and his PhD in 2022, both at Peking University. His research interests include robust control, multi-agent systems, and optimization.</p>
@@ -25,7 +26,7 @@ description: Members of Shimin Wang’s research group at Lingnan University, Ho
     </div>
   </article>
   <article class="record">
-    <div class="kicker">PhD student</div>
+    <div class="kicker">PhD student<span>Multimodal AI</span></div>
     <div>
       <h2>Zhuangyi Guo</h2>
       <p>Zhuangyi studies multimodal AI and model evaluation, focusing on when video adds useful evidence beyond text in cyberbullying detection.</p>
@@ -34,3 +35,12 @@ description: Members of Shimin Wang’s research group at Lingnan University, Ho
     </div>
   </article>
 </div>
+
+<section class="callout" aria-labelledby="join-group">
+  <div>
+    <p class="section-kicker">Open Positions</p>
+    <h2 id="join-group">Join the research group</h2>
+    <p>We welcome inquiries from motivated prospective PhD students, postdoctoral fellows, and visiting researchers with backgrounds in robotics, control theory, reinforcement learning, or embodied perception.</p>
+  </div>
+  <a class="button primary" href="mailto:{{ site.email }}?subject=Prospective%20Researcher%20Inquiry"><svg class="icon" aria-hidden="true"><use href="#mail"/></svg>Get in touch</a>
+</section>

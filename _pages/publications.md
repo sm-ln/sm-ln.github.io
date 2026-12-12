@@ -2,25 +2,29 @@
 layout: academic
 permalink: /publications/
 title: Publications
-description: Journal articles, conference papers, and preprints by Shimin Wang and collaborators.
+description: Journal articles, conference papers, and preprints in Embodied AI, nonlinear control, safe learning, and multi-agent autonomy by Shimin Wang and collaborators.
 ---
 
 <div class="section-heading">
-  <h1>Publications</h1>
+  <div>
+    <p class="section-kicker">Peer-Reviewed Research Archive</p>
+    <h1>Publications</h1>
+  </div>
   <a class="text-link" href="{{ site.scholar_url | escape }}">Google Scholar <svg class="icon"><use href="#diagonal"/></svg></a>
 </div>
 <form class="filters" role="search">
-  <label class="query"><svg class="icon"><use href="#search"/></svg><input aria-label="Search publications" name="q" type="search" placeholder="Search by title, author, or venue" autocomplete="off"></label>
+  <label class="query"><svg class="icon"><use href="#search"/></svg><input aria-label="Search publications" name="q" type="search" placeholder="Search title, author, or venue" autocomplete="off"></label>
   <select aria-label="Filter by research topic" name="topic">
     <option value="">All topics</option>
+    <option value="embodied">Embodied AI &amp; safe learning</option>
     <option value="marine">Marine robotics</option>
     <option value="aerial">Aerial robotics</option>
-    <option value="mobile">Mobile robotics</option>
+    <option value="mobile">Mobile &amp; ground robots</option>
     <option value="spacecraft">Spacecraft autonomy</option>
-    <option value="battery">Battery health</option>
-    <option value="nonlinear">Nonlinear control</option>
-    <option value="learning">Machine learning</option>
-    <option value="multi-agent">Multi-agent control</option>
+    <option value="battery">Energy &amp; battery AI</option>
+    <option value="nonlinear">Nonlinear &amp; optimal control</option>
+    <option value="learning">Machine learning &amp; physics AI</option>
+    <option value="multi-agent">Multi-agent coordination</option>
   </select>
   <select aria-label="Filter by year" name="year"><option value="">All years</option></select>
   <button class="button" type="reset">Reset</button>
