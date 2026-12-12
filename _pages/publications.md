@@ -15,8 +15,11 @@ description: Journal articles, conference papers, and preprints by Shimin Wang a
     <option value="">All topics</option>
     <option value="marine">Marine robotics</option>
     <option value="aerial">Aerial robotics</option>
+    <option value="mobile">Mobile robotics</option>
+    <option value="spacecraft">Spacecraft autonomy</option>
+    <option value="battery">Battery health</option>
+    <option value="nonlinear">Nonlinear control</option>
     <option value="learning">Machine learning</option>
-    <option value="battery">Battery management</option>
     <option value="multi-agent">Multi-agent control</option>
   </select>
   <select aria-label="Filter by year" name="year"><option value="">All years</option></select>

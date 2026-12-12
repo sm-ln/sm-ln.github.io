@@ -9,6 +9,14 @@ description: Courses taught by Shimin Wang at Lingnan University, Hong Kong.
 <p class="lead">School of Data Science, Lingnan University, Hong Kong</p>
 <div class="rows">
   <article class="record">
+    <div class="kicker">CDS548<span>Fall 2026</span></div>
+    <div>
+      <h2>Introduction to Smart Cities</h2>
+      <p class="role">Instructor</p>
+      <p>How can cities use data to improve public services? Students examine real projects and explore how technology, local policy, and residents’ priorities shape the results.</p>
+    </div>
+  </article>
+  <article class="record">
     <div class="kicker">CDS554<span>Spring 2026</span></div>
     <div>
       <h2>Smart Logistics</h2>
