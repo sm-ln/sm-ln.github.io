@@ -108,7 +108,10 @@
     beacon.src = "https://static.cloudflareinsights.com/beacon.min.js";
     beacon.async = true;
     beacon.referrerPolicy = "no-referrer";
-    beacon.setAttribute("data-cf-beacon", JSON.stringify({ token, spa: false }));
+    // Use the existing Cloudflare zone's snippet settings for same-origin reporting on shimin.ca.
+    // The GitHub Pages hostname uses its separate, non-proxied snippet.
+    const config = edge ? { version: "2024.11.0", token, r: 1, spa: false } : { token, spa: false };
+    beacon.setAttribute("data-cf-beacon", JSON.stringify(config));
     document.head.append(beacon);
   }
 
