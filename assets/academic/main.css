@@ -51,20 +51,24 @@ body {
   user-select: none;
   -webkit-user-select: none;
 }
-.checking body {
-  visibility: hidden;
+#access {
+  margin: 18vh auto 0;
+  padding-inline: 20px;
+  text-align: center;
+  color: var(--muted);
 }
-.unavailable body > *,
-.missing,
-.sprite,
-[hidden] {
-  display: none !important;
-}
-.unavailable body .missing {
-  display: block !important;
-  margin: 18vh auto;
+#access.denied {
   color: var(--ink);
-  font: 500 45px var(--serif);
+  font: 500 42px/1.25 var(--serif);
+}
+#access #retry {
+  margin-top: 12px;
+  text-decoration: underline;
+}
+.sprite,
+[hidden],
+template {
+  display: none !important;
 }
 main {
   flex: 1;
