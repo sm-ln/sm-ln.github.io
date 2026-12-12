@@ -69,7 +69,8 @@
     }
 
     // Keep markup and media inert until a non-mainland region has been confirmed.
-    document.body.replaceChildren(view.content);
+    // Import the inert template into the active document so media can select its source.
+    document.body.replaceChildren(document.importNode(view.content, true));
     init();
     setupAnalytics(code);
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
@@ -164,8 +165,9 @@
         start.hidden = true;
         video.controls = true;
         video.focus({ preventScroll: true });
+        if (!video.currentSrc) video.load();
         video.play().catch(() => {
-          video.controls = true;
+          if (video.paused && !video.error) start.hidden = false;
         });
       };
       video.onplay = () => {
