@@ -9,11 +9,11 @@ last_name: Wang
 contact_note: >
   You can reach out to me via email for academic discussions and collaborations.
 description: > # the ">" symbol means to ignore newlines until "footer_text:"
-  Shimin Wang is an Assistant Professor at Lingnan University, Hong Kong, and an adjunct at MIT. His research covers control theory, machine learning, and battery management.
+  Shimin Wang is an Assistant Professor at Lingnan University, Hong Kong, and an adjunct at MIT. His group researches Embodied AI, nonlinear control, safe machine learning, and autonomous multi-agent systems.
 footer_text: >
   Powered by <a href="https://jekyllrb.com/" target="_blank">Jekyll</a> with <a href="https://github.com/alshedivat/al-folio">al-folio</a> theme.
   Hosted by <a href="https://pages.github.com/" target="_blank">GitHub Pages</a>.
-keywords: Shimin Wang, Control Engineering, Machine Learning, Lingnan University, Hong Kong, MIT, state estimation
+keywords: Shimin Wang, Embodied AI, Autonomous Systems, Safe Learning Control, Nonlinear Control, Robotics, Multi-Agent Systems, Lingnan University, Hong Kong, MIT
 lang: en # the language of your site (for example: en, fr, cn, ru, etc.)
 icon: ⚙️ # the emoji used as the favicon (alternatively, provide image name in /assets/img/)
 
