@@ -4,44 +4,68 @@ on:
   workflow_run:
     workflows: [Deploy site]
     types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   check-links-on-site:
-    # https://docs.github.com/en/actions/using-workflows/events-that-trigger-workflows#running-a-workflow-based-on-the-conclusion-of-another-workflow
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
-    # available images: https://github.com/actions/runner-images#available-images
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event != 'pull_request' &&
+       github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
-      - name: Checkout 🛎️
-        uses: actions/checkout@v4
-      - name: Setup Ruby
-        uses: ruby/setup-ruby@v1
+      - name: Check out the deployed pages
+        uses: actions/checkout@v6
         with:
-          ruby-version: "3.2.2"
-          bundler-cache: true
-      - name: Update _config.yml ⚙️
-        uses: fjogeleit/yaml-update-action@main
-        with:
-          commitChange: false
-          valueFile: "_config.yml"
-          changes: |
-            {
-              "giscus.repo": "${{ github.repository }}",
-              "baseurl": ""
-            }
-      - name: Install and Build 🔧
+          ref: gh-pages
+          persist-credentials: false
+      - name: Verify internal links, anchors and assets
         run: |
-          sudo apt-get update && sudo apt-get install -y imagemagick
-          pip3 install --upgrade jupyter
-          export JEKYLL_ENV=production
-          bundle exec jekyll build
-      - name: Purge unused CSS 🧹
-        run: |
-          npm install -g purgecss
-          purgecss -c purgecss.config.js
-      - name: Link Checker 🔗
-        uses: lycheeverse/lychee-action@v2.0.2
-        with:
-          fail: true
-          # only check local links
-          args: --offline --remap '_site(/?.*)/assets/(.*) _site/assets/$2' --verbose --no-progress '_site/**/*.html'
+          python3 -I - <<'PY'
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import unquote, urljoin, urlsplit
+
+          site = "https://sm-ln.github.io/"
+          anchors = {}
+          links = []
+
+          class Page(HTMLParser):
+              def handle_starttag(self, tag, attrs):
+                  for name, value in attrs:
+                      if value and name == "id":
+                          anchors[page].add(value)
+                      if value and name in ("href", "src"):
+                          links.append((page, value))
+
+          for page in Path(".").rglob("*.html"):
+              anchors[page] = set()
+              parser = Page()
+              parser.feed(page.read_text(encoding="utf-8"))
+              parser.close()
+
+          if Path("index.html") not in anchors:
+              raise SystemExit("Missing home page")
+          errors = set()
+          checked = 0
+          for page, link in links:
+              url = urlsplit(urljoin(site + page.as_posix(), link))
+              if url.hostname != urlsplit(site).hostname:
+                  continue
+              checked += 1
+              target = Path(unquote(url.path).lstrip("/"))
+              if target.is_dir():
+                  target /= "index.html"
+              if not target.is_file() or (
+                  url.fragment and target in anchors and unquote(url.fragment) not in anchors[target]
+              ):
+                  errors.add(f"{page} -> {link}")
+          print(f"Checked {checked} internal references in {len(anchors)} pages.")
+          if errors:
+              raise SystemExit("\n".join(sorted(errors)))
+          PY

@@ -91,7 +91,7 @@ jobs:
             grep -q "assets/academic/main.css" "_site/$page"
           done
           grep -q 'class="paper"' _site/publications/index.html
-          for asset in main.css site.js aerial.svg marine.svg network.svg learning.svg battery.svg; do
+          for asset in main.css site.js aerial.svg marine.svg mobile.svg network.svg learning.svg battery.svg; do
             test -s "_site/assets/academic/$asset"
           done
           test -s _site/assets/img/prof_pic.jpg
