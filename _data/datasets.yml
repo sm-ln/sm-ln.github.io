@@ -1,11 +1,13 @@
 # Public dataset and benchmark releases rendered on /datasets/.
-# Each release supports: title, version, license, description, url,
-# optional specs (list), data_url, code_url, citation, and bibtex.
+# Each release supports: title, version, status, license, description, url,
+# optional specs, data_label, data_url, code_label, code_url, figures,
+# citation, and bibtex.
 releases:
   - title: "357-Day Controlled-Tank CTD Dataset & ASV Perception-Coupled MPC Benchmark Suite"
     version: "1.0"
+    status: "Submitted to Control Engineering Practice"
     license: "MIT (Code) · CC BY 4.0 (Dataset)"
-    description: "A processed 357-day controlled-tank conductivity–temperature–depth (CTD) monitoring record (8,575 nominally hourly observations from 2025-03-26 to 2026-03-18; temperature, pressure, conductivity, PSS-78 practical salinity, and Mackenzie local sound speed) paired with a reproducible Python benchmark suite for a 5.20 m underactuated autonomous surface vehicle (ASV) covering curved-path tracking, wave-adaptive hierarchical incremental MPC (HI-MPC), event-triggered sparse-kernel disturbance observation (SK-NDO), and perception-coupled sparse-GP reef bathymetry surveying."
+    description: "Accompanying a manuscript submitted to Control Engineering Practice (under review). Includes a processed 357-day controlled-tank conductivity–temperature–depth (CTD) record (8,575 nominally hourly observations from 2025-03-26 to 2026-03-18; temperature, pressure, conductivity, PSS-78 practical salinity, and Mackenzie local sound speed) paired with a reproducible Python benchmark suite for a 5.20 m underactuated autonomous surface vehicle (ASV) covering curved-path tracking, wave-adaptive hierarchical incremental MPC (HI-MPC), event-triggered sparse-kernel disturbance observation (SK-NDO), and perception-coupled sparse-GP reef bathymetry surveying."
     specs:
       - "8,575 hourly CTD rows (CSV, 578 KB)"
       - "4 ASV control & sonar survey benchmarks (Python)"
@@ -16,11 +18,29 @@ releases:
     data_url: "https://github.com/sm-ln/asv-perception-mpc-ctd/tree/main/data"
     code_label: "Simulation code"
     code_url: "https://github.com/sm-ln/asv-perception-mpc-ctd/tree/main/simulation"
-    citation: "Deng, L., Wang, S., Shang, X., & Luo, H. (2026). Perception-Coupled Hierarchical Predictive Control for Underactuated ASVs: Simulation Benchmarks and 357-Day Controlled-Tank CTD Dataset (Version 1.0). GitHub: https://github.com/sm-ln/asv-perception-mpc-ctd"
+    figures:
+      - src: "/assets/academic/datasets/fig_architecture.png"
+        title: "Perception-Coupled HI-MPC Architecture"
+        caption: "Closed-loop coupling of wave-adaptive ARLOS guidance, 4-state incremental HI-MPC, event-triggered SK-NDO, and online sparse-GP bathymetric perception."
+        alt: "Closed-loop block diagram of ARLOS guidance, 4-state HI-MPC, event-triggered SK-NDO, and online sparse-GP bathymetric perception for a 5.20 m survey ASV"
+      - src: "/assets/academic/datasets/fig_sim_survey.png"
+        title: "Reef Bathymetry Survey Benchmark"
+        caption: "Experiment 4: tracking-only vs. perception-coupled trajectories, GP posterior standard deviation at 512 pings, and matched-budget IMSE convergence."
+        alt: "Four-panel bathymetric survey figure comparing tracking-only and perception-coupled trajectories, uncertainty maps at 512 pings, and IMSE histories"
+      - src: "/assets/academic/datasets/fig_ctd_calibration.png"
+        title: "357-Day Controlled-Tank CTD Summary"
+        caption: "Hourly controlled-tank temperature, pressure, PSS-78 practical salinity consistency check, and Mackenzie-derived local sound speed (n = 8,575)."
+        alt: "Four-panel time series of 357-day controlled-tank CTD temperature, pressure, PSS-78 salinity consistency, and Mackenzie sound speed"
+      - src: "/assets/academic/datasets/fig_sim_path.png"
+        title: "Curved-Path Tracking & Disturbance Rejection"
+        caption: "Experiment 1: curved-path tracking comparison under synthetic wave and load forcing, with capture-phase and high-curvature zoom insets."
+        alt: "Curved-path tracking benchmark comparing HI-MPC with SK-NDO against fixed-MPC and ILOS-PI/PID baselines"
+    citation: "Deng, L., Wang, S., Shang, X., & Luo, H. (2026). Perception-Coupled Hierarchical Predictive Control for Underactuated ASVs: Simulation Benchmarks and 357-Day Controlled-Tank CTD Dataset (Version 1.0). Accompanying manuscript submitted to Control Engineering Practice. GitHub: https://github.com/sm-ln/asv-perception-mpc-ctd"
     bibtex: |
       @misc{deng2026asv_perception_mpc_ctd,
         author       = {Deng, Lihui and Wang, Shimin and Shang, Xusheng and Luo, Haibo},
         title        = {Perception-Coupled Hierarchical Predictive Control for Underactuated ASVs: Simulation Benchmarks and 357-Day Controlled-Tank CTD Dataset},
         year         = {2026},
+        note         = {Submitted to Control Engineering Practice},
         howpublished = {\url{https://github.com/sm-ln/asv-perception-mpc-ctd}}
       }
