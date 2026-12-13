@@ -1,9 +1,26 @@
-# Add each public release to this list. With no releases, the page shows "Coming soon".
-# Replace [] with entries like the following, using real values.
-# - title: "Dataset title"
-#   version: "1.0"
-#   description: "Scope, file formats and size"
-#   url: "https://doi.org/..."
-#   license: "License name"
-#   citation: "Authors, year, title, repository and DOI"
-releases: []
+# Public dataset and benchmark releases rendered on /datasets/.
+# Each release supports: title, version, license, description, url,
+# optional specs (list), data_url, code_url, citation, and bibtex.
+releases:
+  - title: "357-Day Controlled-Tank CTD Dataset & ASV Perception-Coupled MPC Benchmark Suite"
+    version: "1.0"
+    license: "MIT (Code) · CC BY 4.0 (Dataset)"
+    description: "A processed 357-day controlled-tank conductivity–temperature–depth (CTD) monitoring record (8,575 nominally hourly observations from 2025-03-26 to 2026-03-18; temperature, pressure, conductivity, PSS-78 practical salinity, and Mackenzie local sound speed) paired with a reproducible Python benchmark suite for a 5.20 m underactuated autonomous surface vehicle (ASV) covering curved-path tracking, wave-adaptive hierarchical incremental MPC (HI-MPC), event-triggered sparse-kernel disturbance observation (SK-NDO), and perception-coupled sparse-GP reef bathymetry surveying."
+    specs:
+      - "8,575 hourly CTD rows (CSV, 578 KB)"
+      - "4 ASV control & sonar survey benchmarks (Python)"
+      - "PSS-78 & Mackenzie diagnostics"
+      - "Reference metrics (JSON)"
+    url: "https://github.com/sm-ln/asv-perception-mpc-ctd"
+    data_label: "CTD dataset (CSV)"
+    data_url: "https://github.com/sm-ln/asv-perception-mpc-ctd/tree/main/data"
+    code_label: "Simulation code"
+    code_url: "https://github.com/sm-ln/asv-perception-mpc-ctd/tree/main/simulation"
+    citation: "Deng, L., Wang, S., Shang, X., & Luo, H. (2026). Perception-Coupled Hierarchical Predictive Control for Underactuated ASVs: Simulation Benchmarks and 357-Day Controlled-Tank CTD Dataset (Version 1.0). GitHub: https://github.com/sm-ln/asv-perception-mpc-ctd"
+    bibtex: |
+      @misc{deng2026asv_perception_mpc_ctd,
+        author       = {Deng, Lihui and Wang, Shimin and Shang, Xusheng and Luo, Haibo},
+        title        = {Perception-Coupled Hierarchical Predictive Control for Underactuated ASVs: Simulation Benchmarks and 357-Day Controlled-Tank CTD Dataset},
+        year         = {2026},
+        howpublished = {\url{https://github.com/sm-ln/asv-perception-mpc-ctd}}
+      }
