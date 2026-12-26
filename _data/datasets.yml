@@ -3,11 +3,50 @@
 # optional specs, data_label, data_url, code_label, code_url, figures,
 # citation, and bibtex.
 releases:
+  - title: "Wave-Glider Gray-Box Dynamics Dataset & Online Response-Feedback Adaptation Benchmark"
+    version: "1.0"
+    license: "MIT (Code) · CC BY-NC 4.0 (Dataset)"
+    description: "Multi-fidelity CFD, wave-tank, and sea-trial datasets paired with MATLAB/Simulink and Python benchmark scripts for physics-guided gray-box dynamic modeling of wave gliders. Covers nine regular and irregular wave CFD conditions (D1–D9; five model-development and four unseen test cases), 1-SE Ridge hydrodynamic force identification across a 35-feature physics library, coupled multi-output online response-feedback adaptation, repeated white/colored measurement-noise robustness benchmarks (32 paired trials per noise regime), five regular-wave tank experiments (100 Hz synchronized motion and tether-tension records with separated updating and frozen evaluation intervals), and an open-ocean sea-trial validation driven by Copernicus Marine WAVERYS reanalysis."
+    specs:
+      - "9 CFD wave conditions (D1–D9) & 35-feature force library"
+      - "5 wave-tank conditions (100 Hz) & open-ocean sea trial"
+      - "MATLAB/Simulink & Python benchmarks (176 SHA-256 files)"
+      - "Wave-tank & sea-trial demonstration videos"
+    url: "https://github.com/sm-ln/WaveGlider-GrayBox"
+    data_label: "Data manifest (176 files)"
+    data_url: "https://github.com/sm-ln/WaveGlider-GrayBox/blob/main/data_manifest.csv"
+    code_label: "Benchmark scripts"
+    code_url: "https://github.com/sm-ln/WaveGlider-GrayBox/tree/main/benchmarks"
+    figures:
+      - src: "/assets/academic/datasets/wg_wave_tank_phases.png"
+        title: "Wave-Tank Propulsion Cycle"
+        caption: "Experimental wave-tank sequence illustrating the surface float and submerged hydrofoil glider across four wave phases (t = 0, 0.25T, 0.50T, and 0.75T)."
+        alt: "Four-frame wave-tank photograph showing a yellow wave-glider float and submerged green hydrofoil glider at wave crest, descending, trough, and ascending phases"
+      - src: "/assets/academic/datasets/wg_force_prediction.png"
+        title: "Offline Gray-Box Hydrodynamic Force Prediction"
+        caption: "1-SE Ridge gray-box predictions of horizontal thrust (Fx) and vertical hydrodynamic force (Fz) versus CFD reference on model-development (D4) and unseen test conditions (D7, D9)."
+        alt: "Six-panel time-series comparison of offline gray-box predicted horizontal and vertical hydrodynamic forces against CFD references for wave conditions D4, D7, and D9"
+      - src: "/assets/academic/datasets/wg_wave_tank_adaptation.png"
+        title: "Wave-Tank Online Response-Feedback Adaptation"
+        caption: "Comparison of offline and online-adaptive gray-box predictions of horizontal speed (vfh) and tether tension (FT) against wave-tank measurements across updating and frozen evaluation intervals."
+        alt: "Six-panel comparison of experimental wave-tank horizontal speed and cable tension against offline and online-adaptive gray-box models under three regular-wave conditions"
+      - src: "/assets/academic/datasets/wg_sea_trial_overview.png"
+        title: "Open-Ocean Sea-Trial Validation"
+        caption: "Sea-trial wave-glider deployment and current-corrected GPS trajectory showing validation intervals A (46.00 s) and B (95.84 s) used for spectral tension evaluation."
+        alt: "Open-ocean sea-trial photograph of the wave glider alongside a current-corrected GPS track map highlighting validation legs A and B"
+    citation: "Wang, H., Wang, Y., Wang, S., Zhang, Y., Peng, C., Li, B., Zhang, S., Liu, C., & Guay, M. (2026). WaveGlider-GrayBox: Physics-Guided Gray-Box Learning of Wave-Glider Dynamics With Response-Feedback Adaptation — Code, Datasets, and Benchmarks (Version 1.0). GitHub: https://github.com/sm-ln/WaveGlider-GrayBox"
+    bibtex: |
+      @misc{wang2026waveglider_graybox,
+        author       = {Wang, Hui and Wang, Yuanhui and Wang, Shimin and Zhang, Yongkuang and Peng, Cheng and Li, Bing and Zhang, Shiqi and Liu, Chao and Guay, Martin},
+        title        = {WaveGlider-GrayBox: Physics-Guided Gray-Box Learning of Wave-Glider Dynamics With Response-Feedback Adaptation (Code, Datasets, and Benchmarks)},
+        year         = {2026},
+        howpublished = {\url{https://github.com/sm-ln/WaveGlider-GrayBox}}
+      }
+
   - title: "357-Day Controlled-Tank CTD Dataset & ASV Perception-Coupled MPC Benchmark Suite"
     version: "1.0"
-    status: "Submitted to Control Engineering Practice"
     license: "MIT (Code) · CC BY 4.0 (Dataset)"
-    description: "Accompanying a manuscript submitted to Control Engineering Practice (under review). Includes a processed 357-day controlled-tank conductivity–temperature–depth (CTD) record (8,575 nominally hourly observations from 2025-03-26 to 2026-03-18; temperature, pressure, conductivity, PSS-78 practical salinity, and Mackenzie local sound speed) paired with a reproducible Python benchmark suite for a 5.20 m underactuated autonomous surface vehicle (ASV) covering curved-path tracking, wave-adaptive hierarchical incremental MPC (HI-MPC), event-triggered sparse-kernel disturbance observation (SK-NDO), and perception-coupled sparse-GP reef bathymetry surveying."
+    description: "A processed 357-day controlled-tank conductivity–temperature–depth (CTD) record (8,575 nominally hourly observations from 2025-03-26 to 2026-03-18; temperature, pressure, conductivity, PSS-78 practical salinity, and Mackenzie local sound speed) paired with a reproducible Python benchmark suite for a 5.20 m underactuated autonomous surface vehicle (ASV) covering curved-path tracking, wave-adaptive hierarchical incremental MPC (HI-MPC), event-triggered sparse-kernel disturbance observation (SK-NDO), and perception-coupled sparse-GP reef bathymetry surveying."
     specs:
       - "8,575 hourly CTD rows (CSV, 578 KB)"
       - "4 ASV control & sonar survey benchmarks (Python)"
@@ -35,12 +74,11 @@ releases:
         title: "Curved-Path Tracking & Disturbance Rejection"
         caption: "Experiment 1: curved-path tracking comparison under synthetic wave and load forcing, with capture-phase and high-curvature zoom insets."
         alt: "Curved-path tracking benchmark comparing HI-MPC with SK-NDO against fixed-MPC and ILOS-PI/PID baselines"
-    citation: "Deng, L., Wang, S., Shang, X., & Luo, H. (2026). Perception-Coupled Hierarchical Predictive Control for Underactuated ASVs: Simulation Benchmarks and 357-Day Controlled-Tank CTD Dataset (Version 1.0). Accompanying manuscript submitted to Control Engineering Practice. GitHub: https://github.com/sm-ln/asv-perception-mpc-ctd"
+    citation: "Deng, L., Wang, S., Shang, X., & Luo, H. (2026). Perception-Coupled Hierarchical Predictive Control for Underactuated ASVs: Simulation Benchmarks and 357-Day Controlled-Tank CTD Dataset (Version 1.0). GitHub: https://github.com/sm-ln/asv-perception-mpc-ctd"
     bibtex: |
       @misc{deng2026asv_perception_mpc_ctd,
         author       = {Deng, Lihui and Wang, Shimin and Shang, Xusheng and Luo, Haibo},
         title        = {Perception-Coupled Hierarchical Predictive Control for Underactuated ASVs: Simulation Benchmarks and 357-Day Controlled-Tank CTD Dataset},
         year         = {2026},
-        note         = {Submitted to Control Engineering Practice},
         howpublished = {\url{https://github.com/sm-ln/asv-perception-mpc-ctd}}
       }
