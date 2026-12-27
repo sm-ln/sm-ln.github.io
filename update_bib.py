@@ -1,5 +1,6 @@
 """Append new publications from Google Scholar, ORCID, and OpenAlex without overwriting curated BibTeX."""
 import argparse
+import difflib
 import hashlib
 import html
 import json
@@ -18,6 +19,7 @@ from urllib.request import Request, urlopen
 PROFILE = "439H860AAAAJ"
 ORCID = "0000-0002-3713-8738"
 CONTACT_EMAIL = "smwang@ln.edu.hk"
+FALLBACK_MIN_YEAR = 2025
 BASE = "https://scholar.google.com/citations"
 SERPAPI_URL = "https://serpapi.com/search.json"
 ORCID_API = "https://pub.orcid.org/v3.0"
@@ -47,7 +49,16 @@ KNOWN_AFFILIATIONS = (
     "harbin engineering",
     "chinese university of hong kong",
     "southern university of science",
+    "university of alberta",
 )
+
+EXCLUDED_BIB_KEYS = {"shimin2016analysis", "yuqiang2020optimization"}
+
+COMMON_SURNAMES = {
+    "wang", "li", "zhang", "liu", "chen", "yang", "huang", "zhao", "wu",
+    "zhou", "xu", "sun", "ma", "zhu", "hu", "guo", "he", "lin", "luo",
+    "gao", "liang", "zheng", "xie", "song", "tang", "han", "cao", "yu",
+}
 
 ALLOWED_OPENALEX_TYPES = {
     "article",
@@ -226,7 +237,27 @@ def collect_serpapi(api_key):
 
 def normalize(title):
     title = unicodedata.normalize("NFKD", title.casefold())
+    title = re.sub(r"\buncrewed\b", "unmanned", title)
     return "".join(c for c in title if c.isalnum())
+
+
+def is_near_duplicate(normalized, known_titles):
+    if normalized in known_titles:
+        return True
+    if len(normalized) < 20:
+        return False
+    for existing in known_titles:
+        if abs(len(existing) - len(normalized)) <= max(12, int(len(normalized) * 0.15)):
+            if difflib.SequenceMatcher(None, normalized, existing).ratio() >= 0.90:
+                return True
+    return False
+
+
+def bib_doi(value):
+    doi = normalize_doi(value)
+    if not doi or re.search(r'[{}<>\\\s\x00-\x1f\x7f]', doi) or len(doi) > 200:
+        raise ValueError("Unsafe or malformed DOI")
+    return doi
 
 
 def normalize_doi(doi):
@@ -310,21 +341,23 @@ def extract_known(original):
     raw_dois = re.findall(r'(?im)^\s*doi\s*=\s*[\{\"]([^\}\"]+)', original)
     known_dois = {normalize_doi(d) for d in raw_dois if normalize_doi(d)}
 
-    # Collect known co-author surnames from curated entries to guard OpenAlex disambiguation.
-    author_fields = re.findall(
-        r'(?im)^\s*author\s*=\s*(\{(?:[^{}]|\{[^{}]*\})*\}|"(?:[^"\\]|\\.)*")',
-        original,
-    )
+    # Collect distinctive co-author surnames from curated entries (excluding homonym entries).
     collaborators = set()
-    for field in author_fields:
-        inner = field.strip()[1:-1]
+    for block in re.split(r"(?m)(?=^@\w+\s*[{(])", original):
+        km = re.match(r"^\s*@\w+\s*[{(]\s*([^,\s]+),", block)
+        if not km or km.group(1).lower() in EXCLUDED_BIB_KEYS:
+            continue
+        am = re.search(r'(?im)^\s*author\s*=\s*(\{(?:[^{}]|\{[^{}]*\})*\}|"(?:[^"\\]|\\.)*")', block)
+        if not am:
+            continue
+        inner = am.group(1).strip()[1:-1]
         for person in re.split(r"\s+and\s+", inner):
             person = person.strip()
             if not person or person.lower() == "others":
                 continue
             surname = person.split(",", 1)[0].strip() if "," in person else person.split()[-1]
             norm = normalize(surname)
-            if len(norm) >= 3 and norm != "wang":
+            if len(norm) >= 4 and norm not in COMMON_SURNAMES:
                 collaborators.add(norm)
     return known_titles, known_dois, keys, collaborators
 
@@ -371,6 +404,8 @@ def collect_orcid(known_titles, known_dois):
         if not title:
             continue
         year = str((((s.get("publication-date") or {}).get("year") or {}).get("value")) or "").strip()
+        if not re.fullmatch(r"(?:19|20)\d\d", year) or int(year) < FALLBACK_MIN_YEAR:
+            continue
         venue = clean_api_text((s.get("journal-title") or {}).get("value"))
         work_type = str(s.get("type") or "").lower()
         doi = ""
@@ -388,7 +423,7 @@ def collect_orcid(known_titles, known_dois):
             venue = f"arXiv preprint arXiv:{doi.split('arxiv.', 1)[1]}"
 
         # Skip already-known entries before doing per-item Crossref/ORCID detail lookups.
-        if normalize(title) in known_titles or (doi and doi in known_dois):
+        if is_near_duplicate(normalize(title), known_titles) or (doi and doi in known_dois):
             continue
 
         authors_bib = ""
@@ -465,9 +500,9 @@ def collect_openalex(known_titles, known_dois, collaborators):
         title = clean_api_text(w.get("display_name") or w.get("title"))
         year = str(w.get("publication_year") or "").strip()
         doi = normalize_doi(w.get("doi"))
-        if not title or not re.fullmatch(r"(?:19|20)\d\d", year):
+        if not title or not re.fullmatch(r"(?:19|20)\d\d", year) or int(year) < FALLBACK_MIN_YEAR:
             continue
-        if normalize(title) in known_titles or (doi and doi in known_dois):
+        if is_near_duplicate(normalize(title), known_titles) or (doi and doi in known_dois):
             continue
 
         authorships = w.get("authorships") or []
@@ -549,7 +584,7 @@ def additions(original, rows):
         normalized = normalize(title)
         doi = normalize_doi(row.get("doi"))
         key = "scholar" + hashlib.sha256(row["id"].encode()).hexdigest()[:16]
-        if normalized in known_titles or key in keys or (doi and doi in known_dois):
+        if is_near_duplicate(normalized, known_titles) or key in keys or (doi and doi in known_dois):
             continue
         authors = row.get("authors_bib") or author_list(row.get("authors", ""))
         year = str(row.get("year") or "").strip()
@@ -578,7 +613,7 @@ def additions(original, rows):
                 lines.append(f"  pages={{{bib_text(row['pages'])}}},")
             lines.append(f"  year={{{year}}},")
             if doi:
-                lines.append(f"  doi={{{bib_text(doi)}}}")
+                lines.append(f"  doi={{{bib_doi(doi)}}}")
             else:
                 url = row.get("url") or f"{BASE}?view_op=view_citation&user={PROFILE}&citation_for_view={row['id']}"
                 lines.append(f"  url={{{url}}}")
