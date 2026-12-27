@@ -2,12 +2,12 @@ name: Sync Google Scholar Publications
 
 on:
   schedule:
-    - cron: "17 22 * * *" # 06:17 Hong Kong time
+    - cron: "17 22 * * 6" # Every Sunday at 06:17 Hong Kong time (UTC+8)
   workflow_dispatch:
 
 concurrency:
-  group: scholar-publications
-  cancel-in-progress: false
+  group: publications-sync-v2
+  cancel-in-progress: true
 
 permissions:
   contents: write
@@ -25,20 +25,22 @@ jobs:
           python-version: "3.13"
       - name: Test the importer
         run: python -m unittest discover -s _tests
-      - name: Check Google Scholar for new papers
-        run: python update_bib.py
+      - name: Check for new publications (Scholar with ORCID/OpenAlex fallback)
+        env:
+          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+        run: python update_bib.py --summary-file "$GITHUB_STEP_SUMMARY"
       - name: Publish only when the bibliography changed
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if git diff --quiet -- _bibliography/papers.bib; then
-            echo "No new papers." >> "$GITHUB_STEP_SUMMARY"
+            echo "No new papers found." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -- _bibliography/papers.bib
-          git commit -m "chore: import new Google Scholar publications"
+          git commit -m "chore: sync new publications"
           git push origin HEAD:main
           # A push made by GITHUB_TOKEN does not trigger another push workflow.
           gh workflow run deploy.yml --ref main
