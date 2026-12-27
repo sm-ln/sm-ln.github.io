@@ -192,6 +192,39 @@ class SyncTests(unittest.TestCase):
         self.assertEqual(len(rows), 1)
         self.assertEqual(rows[0]["title"], "Verified Control Paper")
 
+    def test_doi_underscores_preserved_and_near_duplicates_skipped(self):
+        self.bib.write_text(
+            "@article{existing,\n"
+            "  title={Wake-Aware LiDAR Perception for Unmanned Surface Vehicles via Filtering},\n"
+            "  author={Deng, Lihui and Wang, Shimin},\n"
+            "  year={2026}\n}\n",
+            encoding="utf-8",
+        )
+        rows = [
+            {
+                "id": "orcid:dup1",
+                "title": "Wake-Aware LiDAR Perception for Uncrewed Surface Vehicles via Filtering",
+                "authors_bib": "Deng, Lihui and Wang, Shimin",
+                "venue": "IEEE TAES",
+                "year": "2026",
+                "doi": "10.1109/taes.2026.1",
+                "source": "orcid",
+            },
+            {
+                "id": "orcid:new1",
+                "title": "New Control Theory Monograph Chapter",
+                "authors_bib": "Wang, Shimin and Guay, Martin",
+                "venue": "Springer LNCS",
+                "year": "2026",
+                "doi": "10.1007/978-3-030-22808-8_3",
+                "source": "orcid",
+            },
+        ]
+        added = sync.additions(self.bib.read_text(), rows)
+        self.assertEqual(len(added), 1)
+        self.assertIn("doi={10.1007/978-3-030-22808-8_3}", added[0])
+        self.assertNotIn(r"\_", added[0])
+
     def test_invalid_or_partial_snapshot(self):
         for raw in (b"", b"server error", page(more=True), page() + b"unusual traffic",
                     page().replace(b"Shimin Wang", b"Another Person"),
